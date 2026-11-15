@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MotorLog Pro v4.6 | Unified Rider Companion & Multi-Vehicle Cockpit</title>
+  <title>MotorLog Pro v4.7 | Unified Rider Companion & Multi-Vehicle Cockpit</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -284,7 +284,7 @@
         <div class="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-500 flex items-center justify-center mb-1 group-hover:scale-110 transition-transform">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
         </div>
-        <span class="text-[11px] font-bold">Scan Bill</span>
+        <span class="text-[11px] font-bold">Add Bill</span>
       </button>
 
       <button onclick="openModal('roadtripModal')" class="ui-card hover:border-emerald-500/50 p-2.5 sm:p-3 rounded-2xl border flex flex-col items-center justify-center transition group">
@@ -553,7 +553,7 @@
           </div>
 
           <div class="flex items-center justify-between">
-            <span class="font-mono font-bold text-amber-500 text-[11px] uppercase">MotorLog Pro v4.6</span>
+            <span class="font-mono font-bold text-amber-500 text-[11px] uppercase">MotorLog Pro v4.7</span>
             <span class="text-[9px] font-mono px-2 py-0.5 rounded-full ui-card border text-emerald-400">Verified Build</span>
           </div>
 
@@ -617,7 +617,7 @@
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block ui-text-muted mb-1">Amount (₹) *</label>
+            <label class="block ui-text-muted mb-1">Amount (<span class="cur-sym">₹</span>) *</label>
             <input type="number" step="0.1" id="editLogAmount" required class="w-full ui-input rounded-xl px-3 py-2 font-mono font-bold text-amber-500">
           </div>
           <div>
@@ -669,11 +669,11 @@
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block ui-text-muted mb-1 font-medium">Total Cost (₹) *</label>
+            <label class="block ui-text-muted mb-1 font-medium">Total Cost (<span class="cur-sym">₹</span>) *</label>
             <input type="number" step="0.1" id="fuelCost" required oninput="calcFuelLitres()" class="w-full ui-input rounded-xl px-3 py-2 font-mono font-bold text-amber-500">
           </div>
           <div>
-            <label class="block ui-text-muted mb-1 font-medium">Rate / Litre (₹)</label>
+            <label class="block ui-text-muted mb-1 font-medium">Rate / Litre (<span class="cur-sym">₹</span>)</label>
             <input type="number" step="0.01" id="fuelRate" value="104.20" oninput="calcFuelLitres()" class="w-full ui-input rounded-xl px-3 py-2 font-mono">
           </div>
         </div>
@@ -716,11 +716,11 @@
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block ui-text-muted mb-1 font-medium">Parts Cost (₹)</label>
+            <label class="block ui-text-muted mb-1 font-medium">Parts Cost (<span class="cur-sym">₹</span>)</label>
             <input type="number" step="0.1" id="servParts" value="0" oninput="calcServTotal()" class="w-full ui-input rounded-xl px-3 py-2 font-mono">
           </div>
           <div>
-            <label class="block ui-text-muted mb-1 font-medium">Labor Cost (₹)</label>
+            <label class="block ui-text-muted mb-1 font-medium">Labor Cost (<span class="cur-sym">₹</span>)</label>
             <input type="number" step="0.1" id="servLabor" value="0" oninput="calcServTotal()" class="w-full ui-input rounded-xl px-3 py-2 font-mono">
           </div>
         </div>
@@ -743,7 +743,7 @@
   <div id="invoiceScannerModal" onclick="handleBackdropClick(event,'invoiceScannerModal')" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
     <div onclick="event.stopPropagation()" class="ui-card max-w-sm w-full rounded-3xl p-5 shadow-2xl border">
       <div class="flex items-center justify-between pb-3 border-b border-zinc-200 dark:border-zinc-800 mb-3">
-        <h3 class="text-sm font-bold text-zinc-900 dark:text-white">📸 Scan Bill / Invoice</h3>
+        <h3 class="text-sm font-bold text-zinc-900 dark:text-white">📸 Add Bill / Invoice</h3>
         <button type="button" onclick="closeModal('invoiceScannerModal')" class="ui-text-muted hover:text-white">✕</button>
       </div>
       <div class="space-y-3 text-xs">
@@ -751,8 +751,8 @@
           <input type="file" id="invoiceFileInput" accept="image/*,application/pdf" class="hidden" onchange="handleInvoiceFileSelected(event)">
           <div id="invoiceUploadPlaceholder">
             <span class="text-xl block mb-1">🧾</span>
-            <span class="font-bold block text-zinc-900 dark:text-white">Snap Photo or Upload Bill</span>
-            <span class="text-[10px] ui-text-muted">Petrol slip, workshop invoice, or repair receipt</span>
+            <span class="font-bold block text-zinc-900 dark:text-white">Attach Photo (optional)</span>
+            <span class="text-[10px] ui-text-muted">For your reference only — enter the bill details below</span>
           </div>
           <div id="invoiceUploadPreviewBox" class="hidden">
             <img id="invoiceUploadPreviewImg" alt="Invoice Preview" class="max-h-24 mx-auto rounded-lg mb-1 object-contain">
@@ -769,7 +769,7 @@
               </select>
             </div>
             <div>
-              <label class="block ui-text-muted mb-0.5 font-medium">Amount (₹) *</label>
+              <label class="block ui-text-muted mb-0.5 font-medium">Amount *</label>
               <input type="number" step="0.1" id="scanInvoiceAmount" required class="w-full ui-input rounded-xl px-2.5 py-1.5 font-mono font-bold text-amber-500">
             </div>
           </div>
@@ -788,7 +788,7 @@
             </div>
           </div>
           <button type="submit" class="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-xs transition shadow-sm mt-1">
-            Save Scanned Record
+            Save Bill Record
           </button>
         </form>
       </div>
@@ -823,11 +823,11 @@
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="block ui-text-muted mb-1 font-medium">Fuel Spent (₹)</label>
+            <label class="block ui-text-muted mb-1 font-medium">Fuel Spent (<span class="cur-sym">₹</span>)</label>
             <input type="number" step="0.1" id="tripFuelCost" value="0" class="w-full ui-input rounded-xl px-3 py-2 font-mono">
           </div>
           <div>
-            <label class="block ui-text-muted mb-1 font-medium">Tolls & Food (₹)</label>
+            <label class="block ui-text-muted mb-1 font-medium">Tolls & Food (<span class="cur-sym">₹</span>)</label>
             <input type="number" step="0.1" id="tripOtherCost" value="0" class="w-full ui-input rounded-xl px-3 py-2 font-mono">
           </div>
         </div>
@@ -1099,8 +1099,13 @@ service cloud.firestore {
           </select>
           <select id="editProfileUnits" class="w-full ui-input rounded-xl px-2 py-1.5 font-mono">
             <option value="metric">Metric (km, L)</option>
-            <option value="imperial">Imperial (mi, gal)</option>
+            <option value="imperial" disabled>Imperial (coming soon)</option>
           </select>
+        </div>
+        <input type="tel" id="editProfilePhone" placeholder="Your Phone (optional)" class="w-full ui-input rounded-xl px-3 py-1.5 font-mono">
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="editProfileIceName" placeholder="🚑 ICE Contact Name" class="w-full ui-input rounded-xl px-3 py-1.5">
+          <input type="tel" id="editProfileIcePhone" placeholder="🚑 ICE Phone" class="w-full ui-input rounded-xl px-3 py-1.5 font-mono">
         </div>
         <button type="submit" class="w-full py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-xl text-[11px] transition">
           Save Changes
@@ -1118,7 +1123,7 @@ service cloud.firestore {
           </select>
           <select id="newProfileUnits" class="w-full ui-input rounded-xl px-2 py-1.5 font-mono">
             <option value="metric">Metric (km, L)</option>
-            <option value="imperial">Imperial (mi, gal)</option>
+            <option value="imperial" disabled>Imperial (coming soon)</option>
           </select>
         </div>
         <button type="submit" class="w-full py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-xl text-[11px] transition shadow-sm">
@@ -1179,7 +1184,7 @@ service cloud.firestore {
       <div>
         <h3 class="text-base font-bold text-zinc-900 dark:text-white">Reset Garage Fleet?</h3>
         <p class="text-xs ui-text-muted mt-1 leading-relaxed">
-          This will wipe all local vehicles, fuel receipts, and maintenance logs and reload clean factory defaults. This action cannot be undone.
+          This will wipe all local vehicles, fuel receipts, and maintenance logs and reload clean factory defaults on this device. This cannot be undone. If you are signed in, you will be signed out first so your cloud copy is kept.
         </p>
       </div>
       <div class="flex gap-2.5 pt-2">
@@ -1326,11 +1331,56 @@ service cloud.firestore {
     let currentUserId = null;
     let firestoreUnsubscribe = null;
     let authMode = 'login';
+    let cloudInitialSyncDone = false;
 
     function escapeHtml(str) {
       return String(str ?? '').replace(/[&<>"']/g, c => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       }[c]));
+    }
+
+    // Currency symbol of the active profile (escaped for HTML use)
+    function cur() {
+      return escapeHtml(getActiveProfile()?.currency || '₹');
+    }
+
+    function applyCurrencyLabels() {
+      const sym = getActiveProfile()?.currency || '₹';
+      document.querySelectorAll('.cur-sym').forEach(el => { el.textContent = sym; });
+    }
+
+    function getSavedFuelRate() {
+      const r = parseFloat(localStorage.getItem('motolog_last_fuel_rate'));
+      return r > 0 ? r : 104.2;
+    }
+
+    // Full-tank-to-full-tank economy. Partial fills are added to the next full fill.
+    function computeEconomySegments(vehicleLogs) {
+      const fills = vehicleLogs
+        .filter(l => l.type === 'fuel' && l.litres > 0 && l.odometer)
+        .sort((a, b) => a.odometer - b.odometer);
+      const segments = [];
+      let anchor = null;
+      let litres = 0;
+      fills.forEach(f => {
+        const full = f.isFull !== false;
+        if (!anchor) {
+          if (full) anchor = f;
+          return;
+        }
+        litres += f.litres;
+        if (full) {
+          const km = f.odometer - anchor.odometer;
+          if (km > 0 && litres > 0) segments.push({ odometer: f.odometer, km, litres, kmpl: km / litres });
+          anchor = f;
+          litres = 0;
+        }
+      });
+      return segments;
+    }
+
+    function safeTel(num) {
+      return String(num || '').replace(/[^\d+]/g, '');
     }
 
     const THEME_PALETTES = {
@@ -1592,13 +1642,42 @@ service cloud.firestore {
       return vehicles.filter(v => v.profileId === activeProfileId);
     }
 
-    function persist() {
+    function saveLocalOnly() {
       localStorage.setItem('motolog_v3_profiles', JSON.stringify(profiles));
       localStorage.setItem('motolog_v3_active_prof', activeProfileId);
       localStorage.setItem('motolog_v3_vehicles', JSON.stringify(vehicles));
       localStorage.setItem('motolog_v3_logs', JSON.stringify(logs));
       localStorage.setItem('motolog_v3_active', activeVehicleId || '');
+    }
+
+    function persist() {
+      saveLocalOnly();
       pushToCloud();
+    }
+
+    // Union by id; the cloud copy wins when the same record exists in both.
+    function mergeById(localList, cloudList) {
+      const map = new Map();
+      (localList || []).forEach(item => item && map.set(item.id, item));
+      (cloudList || []).forEach(item => item && map.set(item.id, item));
+      return [...map.values()];
+    }
+
+    // True when this device only holds the untouched starter garage.
+    function isPristineLocalGarage() {
+      const defaultIds = ['v_speed400', 'v_him450'];
+      return logs.length === 0 &&
+        profiles.length <= 1 && (!profiles[0] || profiles[0].id === 'p_default') &&
+        vehicles.every(v => defaultIds.includes(v.id));
+    }
+
+    function validateActiveSelection() {
+      if (!profiles.length) {
+        profiles = [{ id: 'p_default', name: 'Primary Rider', currency: '₹', units: 'metric', phone: '', iceName: 'Emergency Contact', icePhone: '', createdAt: new Date().toISOString() }];
+      }
+      if (!profiles.some(p => p.id === activeProfileId)) activeProfileId = profiles[0].id;
+      const pVehicles = getProfileVehicles();
+      if (!pVehicles.some(v => v.id === activeVehicleId)) activeVehicleId = pVehicles[0]?.id || null;
     }
 
     function setupDatePickers() {
@@ -1648,7 +1727,7 @@ service cloud.firestore {
         
         let iceSnippet = '';
         if (p.icePhone) {
-          iceSnippet = `<div class="text-[10px] text-rose-500 font-mono mt-0.5 flex items-center gap-1"><span>🚑 ICE:</span> <span>${p.iceName || 'Emergency'} (${p.icePhone})</span></div>`;
+          iceSnippet = `<div class="text-[10px] text-rose-500 font-mono mt-0.5 flex items-center gap-1"><span>🚑 ICE:</span> <span>${escapeHtml(p.iceName || 'Emergency')} (${escapeHtml(p.icePhone)})</span></div>`;
         }
 
         row.innerHTML = `
@@ -1681,6 +1760,9 @@ service cloud.firestore {
       document.getElementById('editProfileName').value = p.name;
       document.getElementById('editProfileCurrency').value = p.currency || '₹';
       document.getElementById('editProfileUnits').value = p.units || 'metric';
+      document.getElementById('editProfilePhone').value = p.phone || '';
+      document.getElementById('editProfileIceName').value = p.iceName || '';
+      document.getElementById('editProfileIcePhone').value = p.icePhone || '';
       document.getElementById('editProfileForm').classList.remove('hidden');
     }
 
@@ -1698,6 +1780,9 @@ service cloud.firestore {
       p.name = document.getElementById('editProfileName').value.trim();
       p.currency = document.getElementById('editProfileCurrency').value;
       p.units = document.getElementById('editProfileUnits').value;
+      p.phone = document.getElementById('editProfilePhone').value.trim();
+      p.iceName = document.getElementById('editProfileIceName').value.trim();
+      p.icePhone = document.getElementById('editProfileIcePhone').value.trim();
 
       persist();
       updateProfileUI();
@@ -1765,6 +1850,8 @@ service cloud.firestore {
 
     function deleteProfile(pid) {
       if (profiles.length <= 1) return;
+      const target = profiles.find(p => p.id === pid);
+      if (!confirm(`Delete profile "${target?.name || ''}" and all its vehicles and logs? This cannot be undone.`)) return;
       profiles = profiles.filter(p => p.id !== pid);
       vehicles = vehicles.filter(v => v.profileId !== pid);
       logs = logs.filter(l => l.profileId !== pid);
@@ -1784,17 +1871,22 @@ service cloud.firestore {
       openModal('confirmResetModal');
     }
 
-    function executeGarageReset() {
+    async function executeGarageReset() {
+      if (auth && auth.currentUser && !auth.currentUser.isAnonymous) {
+        try { await signOut(auth); } catch (e) {}
+      }
+      const customCfg = localStorage.getItem('motolog_custom_firebase_config');
       localStorage.clear();
+      if (customCfg) localStorage.setItem('motolog_custom_firebase_config', customCfg);
       vehicles = [];
       logs = [];
       profiles = [];
       activeVehicleId = null;
       closeModal('confirmResetModal');
       initStorage();
-      persist();
+      saveLocalOnly();
       render();
-      showToast("Garage reset to clean defaults.");
+      showToast("Garage reset on this device. Cloud copy kept.");
     }
 
     function moveActiveVehicle(direction) {
@@ -1846,6 +1938,9 @@ service cloud.firestore {
             if (cloudStatusText) cloudStatusText.textContent = "Synced";
             attachFirestoreListener(user.uid);
           } else {
+            currentUserId = null;
+            cloudInitialSyncDone = false;
+            if (firestoreUnsubscribe) { firestoreUnsubscribe(); firestoreUnsubscribe = null; }
             if (frontSignInBtn) frontSignInBtn.classList.remove('hidden');
             if (drawerAccountSection) drawerAccountSection.classList.add('hidden');
             if (cloudStatusDot) cloudStatusDot.className = "w-2 h-2 rounded-full bg-amber-400";
@@ -2125,22 +2220,55 @@ service cloud.firestore {
       if (firestoreUnsubscribe) firestoreUnsubscribe();
 
       const docRef = doc(db, 'artifacts', activeFirebaseConfig.projectId || 'motorlog-garage-v3', 'users', uid, 'motolog_data', 'garage_state');
+      cloudInitialSyncDone = false;
       firestoreUnsubscribe = onSnapshot(docRef, (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          if (data.vehicles && Array.isArray(data.vehicles)) {
+        if (snap.metadata.hasPendingWrites) return; // our own write echoing back
+
+        if (!snap.exists()) {
+          // First sign-in for this account: upload this device's garage.
+          cloudInitialSyncDone = true;
+          pushToCloud();
+          return;
+        }
+
+        const data = snap.data();
+        if (!Array.isArray(data.vehicles)) return;
+
+        if (!cloudInitialSyncDone) {
+          if (isPristineLocalGarage()) {
+            profiles = data.profiles || profiles;
             vehicles = data.vehicles;
             logs = data.logs || [];
-            if (data.profiles) profiles = data.profiles;
-            activeVehicleId = data.activeVehicleId || vehicles[0]?.id || null;
-            render();
+          } else {
+            profiles = mergeById(profiles, data.profiles);
+            vehicles = mergeById(vehicles, data.vehicles);
+            logs = mergeById(logs, data.logs);
           }
+          if (data.activeProfileId) activeProfileId = data.activeProfileId;
+          if (data.activeVehicleId) activeVehicleId = data.activeVehicleId;
+          validateActiveSelection();
+          cloudInitialSyncDone = true;
+          saveLocalOnly();
+          pushToCloud();
+          showToast("Cloud sync complete.");
+        } else {
+          profiles = data.profiles || profiles;
+          vehicles = data.vehicles;
+          logs = data.logs || [];
+          validateActiveSelection();
+          saveLocalOnly();
         }
-      }, () => {});
+        updateProfileUI();
+        render();
+      }, (err) => {
+        console.warn("Cloud sync error:", err);
+        showToast("Cloud sync failed — check Firestore rules.");
+      });
     }
 
     async function pushToCloud() {
-      if (!db || !auth || !auth.currentUser) return;
+      if (!db || !auth || !auth.currentUser || auth.currentUser.isAnonymous) return;
+      if (!cloudInitialSyncDone) return; // never overwrite the cloud before the first merge
       try {
         const docRef = doc(db, 'artifacts', activeFirebaseConfig.projectId || 'motorlog-garage-v3', 'users', auth.currentUser.uid, 'motolog_data', 'garage_state');
         await setDoc(docRef, {
@@ -2209,6 +2337,7 @@ service cloud.firestore {
       const bike = getActiveVehicle();
       const prof = getActiveProfile();
 
+      applyCurrencyLabels();
       if (prof) {
         document.getElementById('headerProfileName').textContent = prof.name;
         document.getElementById('headerProfileAvatar').textContent = (prof.name || 'R').charAt(0).toUpperCase();
@@ -2281,16 +2410,12 @@ service cloud.firestore {
       document.getElementById('heroOdometer').textContent = (bike.odometer || 0).toLocaleString();
 
       const bikeLogs = logs.filter(l => l.vehicleId === bike.id);
-      const fuelLogs = bikeLogs.filter(l => l.type === 'fuel' && l.litres > 0 && l.odometer);
-      
       let measuredMileage = null;
-      if (fuelLogs.length >= 2) {
-        fuelLogs.sort((a, b) => b.odometer - a.odometer);
-        const deltaKm = fuelLogs[0].odometer - fuelLogs[fuelLogs.length - 1].odometer;
-        const totalL = fuelLogs.slice(0, fuelLogs.length - 1).reduce((sum, item) => sum + item.litres, 0);
-        if (deltaKm > 0 && totalL > 0) {
-          measuredMileage = (deltaKm / totalL).toFixed(1);
-        }
+      const segments = computeEconomySegments(bikeLogs);
+      if (segments.length) {
+        const km = segments.reduce((s, x) => s + x.km, 0);
+        const litres = segments.reduce((s, x) => s + x.litres, 0);
+        if (km > 0 && litres > 0) measuredMileage = (km / litres).toFixed(1);
       }
 
       const mileageEl = document.getElementById('heroMileage');
@@ -2308,8 +2433,8 @@ service cloud.firestore {
 
       const totalSpend = bikeLogs.reduce((sum, l) => sum + (l.amount || 0), 0);
       const cpk = bike.odometer > 0 ? (totalSpend / bike.odometer).toFixed(2) : '0.00';
-      document.getElementById('heroCpk').textContent = `₹${cpk}`;
-      document.getElementById('heroTotalSpent').textContent = `Total: ₹${totalSpend.toLocaleString()}`;
+      document.getElementById('heroCpk').textContent = `${cur()}${cpk}`;
+      document.getElementById('heroTotalSpent').textContent = `Total: ${cur()}${totalSpend.toLocaleString()}`;
 
       const efficiency = measuredMileage || bike.claimedMileage || 30.0;
       const usableFuel = Math.max(0, (bike.tankCapacity || 13) - 3.0);
@@ -2391,7 +2516,7 @@ service cloud.firestore {
         div.className = "p-2.5 ui-card-sub border rounded-xl";
         div.innerHTML = `
           <div class="flex items-center justify-between text-xs mb-1">
-            <span class="font-bold">${c.name}</span>
+            <span class="font-bold">${escapeHtml(c.name)}</span>
             <div class="flex items-center gap-2">
               <span class="font-mono text-[10px] ${statusColor}">${kmElapsed}/${c.intervalKm} km (${maxPct}%)</span>
               <button onclick="resetWear('${c.id}')" class="px-2 py-0.5 rounded-lg ui-card border text-[10px] font-semibold hover:border-amber-500 transition">Done</button>
@@ -2429,13 +2554,13 @@ service cloud.firestore {
       const bikeLogs = logs.filter(l => l.vehicleId === bike.id);
       const total = bikeLogs.reduce((sum, l) => sum + (l.amount || 0), 0);
       const recordedEl = document.getElementById('chartRecordedSpend');
-      if (recordedEl) recordedEl.textContent = `₹${total.toLocaleString()}`;
+      if (recordedEl) recordedEl.textContent = `${cur()}${total.toLocaleString()}`;
 
       const canvas = document.getElementById('telemetryChart');
       if (!canvas) return;
 
       if (typeof Chart === 'undefined') {
-        canvas.parentElement.innerHTML = `<div class="text-xs ui-text-muted font-mono">Recorded: ₹${total.toLocaleString()}</div>`;
+        canvas.parentElement.innerHTML = `<div class="text-xs ui-text-muted font-mono">Recorded: ${cur()}${total.toLocaleString()}</div>`;
         return;
       }
 
@@ -2446,23 +2571,10 @@ service cloud.firestore {
       const textColor = isDarkTheme ? '#94A3B8' : '#64748B';
 
       if (chartType === 'trend') {
-        const fuelLogs = bikeLogs
-          .filter(l => l.type === 'fuel' && l.litres > 0 && l.odometer)
-          .sort((a, b) => a.odometer - b.odometer);
-
-        const labels = [];
-        const dataPoints = [];
-        const baseline = [];
-
-        for (let i = 1; i < fuelLogs.length; i++) {
-          const deltaKm = fuelLogs[i].odometer - fuelLogs[i - 1].odometer;
-          const litres = fuelLogs[i].litres;
-          if (deltaKm > 0 && litres > 0) {
-            labels.push(`${fuelLogs[i].odometer} km`);
-            dataPoints.push((deltaKm / litres).toFixed(1));
-            baseline.push(bike.claimedMileage);
-          }
-        }
+        const segments = computeEconomySegments(bikeLogs);
+        const labels = segments.map(sg => `${sg.odometer} km`);
+        const dataPoints = segments.map(sg => sg.kmpl.toFixed(1));
+        const baseline = segments.map(() => bike.claimedMileage);
 
         const hasTrend = dataPoints.length > 0;
 
@@ -2574,7 +2686,7 @@ service cloud.firestore {
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <span class="text-xs font-bold font-mono">-₹${(l.amount || 0).toLocaleString()}</span>
+            <span class="text-xs font-bold font-mono">-${cur()}${(l.amount || 0).toLocaleString()}</span>
             <button onclick="openEditLogModal('${l.id}')" title="Edit Log" class="p-1 text-zinc-400 hover:text-amber-500 text-xs">✏️</button>
             <button onclick="deleteLog('${l.id}')" title="Delete Log" class="p-1 text-zinc-400 hover:text-rose-500 text-xs">✕</button>
           </div>
@@ -2791,16 +2903,24 @@ service cloud.firestore {
         litres: 0
       };
 
-      const costMatch = lower.match(/(?:rs\.?|₹|inr)\s*(\d+)/i) || lower.match(/(\d+)\s*(?:rs|rupees|bucks)/i);
+      const costMatch = lower.match(/(?:rs\.?|₹|\$|€|£|inr|usd|eur|gbp)\s*(\d+(?:\.\d+)?)/i) ||
+        lower.match(/(\d+(?:\.\d+)?)\s*(?:rs\b|rupees|bucks|dollars|euros|pounds)/i);
       if (costMatch) res.amount = parseFloat(costMatch[1]);
 
-      const odoMatch = lower.match(/(?:odo|at)\s*:?\s*(\d{2,6})/i);
+      const odoMatch = lower.match(/(?:\bodo(?:meter)?|\bat|@)\s*:?\s*(\d{2,7})/i);
       if (odoMatch) res.odometer = parseInt(odoMatch[1], 10);
+
+      // No currency marker: use the first number that is not the odometer reading.
+      if (!costMatch) {
+        const nums = [...lower.matchAll(/\d+(?:\.\d+)?/g)].filter(m =>
+          !odoMatch || m.index < odoMatch.index || m.index >= odoMatch.index + odoMatch[0].length);
+        if (nums.length) res.amount = parseFloat(nums[0][0]);
+      }
 
       if (/petrol|fuel|gas|fill|tank/i.test(lower)) {
         res.type = 'fuel';
         res.title = 'Fuel Refill';
-        if (res.amount > 0) res.litres = parseFloat((res.amount / 104.2).toFixed(2));
+        if (res.amount > 0) res.litres = parseFloat((res.amount / getSavedFuelRate()).toFixed(2));
       } else if (/oil|chain|brake|service|filter|lube/i.test(lower)) {
         res.type = 'service';
         res.title = 'Maintenance / Service';
@@ -2827,7 +2947,7 @@ service cloud.firestore {
 
       document.getElementById('previewTagType').textContent = parsedNLP.type.toUpperCase();
       document.getElementById('previewTagOdo').textContent = `${parsedNLP.odometer.toLocaleString()} km`;
-      document.getElementById('previewTagCost').textContent = `₹${parsedNLP.amount}`;
+      document.getElementById('previewTagCost').textContent = `${cur()}${parsedNLP.amount}`;
       document.getElementById('previewTagDetail').textContent = parsedNLP.litres > 0 ? `${parsedNLP.litres} L` : parsedNLP.title;
     }
 
@@ -2853,12 +2973,13 @@ service cloud.firestore {
       });
 
       if (parsedNLP.odometer > bike.odometer) bike.odometer = parsedNLP.odometer;
+      const loggedAmount = parsedNLP.amount || 0;
       persist();
 
       input.value = '';
       document.getElementById('smartPreviewRow').classList.add('hidden');
       parsedNLP = null;
-      showToast(`Logged: ₹${parsedNLP?.amount || 0}`);
+      showToast(`Logged: ${getActiveProfile()?.currency || '₹'}${loggedAmount}`);
       render();
     }
 
@@ -2932,7 +3053,7 @@ service cloud.firestore {
     function calcServTotal() {
       const p = parseFloat(document.getElementById('servParts').value) || 0;
       const l = parseFloat(document.getElementById('servLabor').value) || 0;
-      document.getElementById('servTotalBadge').textContent = `₹${p + l}`;
+      document.getElementById('servTotalBadge').textContent = `${cur()}${p + l}`;
     }
 
     function handleServiceSubmit(e) {
@@ -2984,7 +3105,11 @@ service cloud.firestore {
       const otherCost = parseFloat(document.getElementById('tripOtherCost').value) || 0;
       const date = document.getElementById('tripDate').value;
       const total = fuelCost + otherCost;
-      const dist = Math.max(0, endOdo - startOdo);
+      if (endOdo < startOdo) {
+        showToast("End odometer can't be lower than the start reading.");
+        return;
+      }
+      const dist = endOdo - startOdo;
 
       logs.unshift({
         id: 'l_' + Date.now(),
@@ -3026,6 +3151,7 @@ service cloud.firestore {
     }
 
     function deleteLog(id) {
+      if (!confirm("Delete this log entry?")) return;
       logs = logs.filter(l => l.id !== id);
       persist();
       render();
@@ -3065,7 +3191,7 @@ service cloud.firestore {
           bike.components.forEach(c => {
             const lbl = document.createElement('label');
             lbl.className = "flex items-center gap-2 p-1.5 rounded ui-card-sub cursor-pointer text-xs";
-            lbl.innerHTML = `<input type="checkbox" value="${c.id}" class="accent-amber-500 rounded"> <span>${c.name}</span>`;
+            lbl.innerHTML = `<input type="checkbox" value="${escapeHtml(c.id)}" class="accent-amber-500 rounded"> <span>${escapeHtml(c.name)}</span>`;
             container.appendChild(lbl);
           });
         }
@@ -3087,14 +3213,11 @@ service cloud.firestore {
         document.getElementById('invoiceUploadPreviewBox').classList.remove('hidden');
         document.getElementById('invoiceUploadPreviewImg').src = evt.target.result;
 
-        showToast("Scanning bill details...");
-        setTimeout(() => {
-          document.getElementById('scanInvoiceType').value = 'fuel';
-          document.getElementById('scanInvoiceAmount').value = '950';
-          document.getElementById('scanInvoiceTitle').value = 'IndianOil Premium Fuel Slip';
-          document.getElementById('scanInvoiceOdo').value = (getActiveVehicle()?.odometer || 0) + 120;
-          document.getElementById('scanInvoiceDate').value = new Date().toISOString().split('T')[0];
-        }, 500);
+        const odoField = document.getElementById('scanInvoiceOdo');
+        if (odoField && !odoField.value) odoField.value = getActiveVehicle()?.odometer || 0;
+        const dateField = document.getElementById('scanInvoiceDate');
+        if (dateField && !dateField.value) dateField.value = new Date().toISOString().split('T')[0];
+        showToast("Photo attached. Enter the bill details below.");
       };
       reader.readAsDataURL(file);
     }
@@ -3117,7 +3240,7 @@ service cloud.firestore {
         date: date,
         odometer: odo,
         amount: amount,
-        litres: type === 'fuel' ? parseFloat((amount / 104.2).toFixed(2)) : 0,
+        litres: type === 'fuel' ? parseFloat((amount / getSavedFuelRate()).toFixed(2)) : 0,
         isFull: true
       });
 
@@ -3174,15 +3297,15 @@ service cloud.firestore {
         body.innerHTML = `
           <div>
             <span class="ui-text-muted text-[10px] block font-mono uppercase">Rider</span>
-            <span class="font-bold text-sm block text-zinc-900 dark:text-zinc-100">${prof.name}</span>
-            ${prof.phone ? `<span class="font-mono text-zinc-400 block text-xs">📞 ${prof.phone}</span>` : ''}
+            <span class="font-bold text-sm block text-zinc-900 dark:text-zinc-100">${escapeHtml(prof.name)}</span>
+            ${prof.phone ? `<span class="font-mono text-zinc-400 block text-xs">📞 ${escapeHtml(prof.phone)}</span>` : ''}
           </div>
           ${prof.icePhone ? `
             <div class="pt-2 border-t border-zinc-200 dark:border-zinc-800">
               <span class="text-rose-500 text-[10px] block font-mono uppercase font-bold">Primary ICE Contact</span>
-              <span class="font-bold block text-zinc-900 dark:text-zinc-100">${prof.iceName || 'Emergency Contact'}</span>
-              <a href="tel:${prof.icePhone}" class="inline-block mt-1 px-3 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded-lg font-mono font-bold text-xs shadow-sm">
-                📞 Call ${prof.icePhone}
+              <span class="font-bold block text-zinc-900 dark:text-zinc-100">${escapeHtml(prof.iceName || 'Emergency Contact')}</span>
+              <a href="tel:${safeTel(prof.icePhone)}" class="inline-block mt-1 px-3 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded-lg font-mono font-bold text-xs shadow-sm">
+                📞 Call ${escapeHtml(prof.icePhone)}
               </a>
             </div>
           ` : ''}
@@ -3194,7 +3317,7 @@ service cloud.firestore {
     function exportCompleteDataBackup() {
       const backup = {
         app: "MotorLog Pro",
-        version: "4.6",
+        version: "4.7",
         exportTimestamp: new Date().toISOString(),
         profiles: profiles,
         vehicles: vehicles,
