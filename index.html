@@ -2,17 +2,16 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MotorLog Pro v4.7 | Unified Rider Companion & Multi-Vehicle Cockpit</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" id="mcThemeColor" content="#0e0f10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>MotorLog Pro v4.8 | Unified Rider Companion & Multi-Vehicle Cockpit</title>
   
   <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.16"></script>
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <!-- Google Fonts: Plus Jakarta Sans & Space Grotesk -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
   <script>
     tailwind.config = {
@@ -20,8 +19,8 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-            mono: ['"Space Grotesk"', 'monospace'],
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
+            mono: ['ui-monospace', '"SF Mono"', 'Menlo', 'Consolas', 'monospace'],
           },
           colors: {
             theme: {
@@ -92,6 +91,153 @@
       overflow-y: auto !important;
       padding-bottom: 2rem !important;
     }
+
+    /* ================= MOBILE CORE LAYER (v4.8) ================= */
+    :root {
+      --mc-bg: #f6f6f4; --mc-surface: #ffffff; --mc-surface-2: #eeeeeb;
+      --mc-border: #e2e2dd; --mc-border-strong: #85857f;
+      --mc-ink: #18191a; --mc-ink-muted: #5a5d61;
+      --mc-accent: #b45309; --mc-on-accent: #ffffff; --mc-accent-soft: #fef3c7; --mc-accent-ink: #92400e;
+      --mc-danger: #b42318; --mc-success: #157f3d; --mc-warning: #9a5a06; --mc-info: #0e7490;
+      --mc-focus: #b45309; --mc-toast-bg: #1f2224; --mc-toast-ink: #f2f3f4; --mc-scrim: rgba(0,0,0,.4);
+      --mc-shadow-sheet: 0 -8px 32px rgba(0,0,0,.12); --mc-shadow-fab: 0 4px 16px rgba(0,0,0,.18);
+      --mc-tap: 48px; --mc-nav-h: 64px;
+      --ease: cubic-bezier(.2,.8,.2,1);
+      --dur-fast: 150ms; --dur-base: 220ms; --dur-screen: 300ms; --dur-slow: 650ms; --stagger: 40ms;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    html.dark {
+      --mc-bg: #0e0f10; --mc-surface: #17191b; --mc-surface-2: #222528;
+      --mc-border: #2c3034; --mc-border-strong: #737a82;
+      --mc-ink: #f2f3f4; --mc-ink-muted: #a6abb1;
+      --mc-accent: #fbbf24; --mc-on-accent: #1c1305; --mc-accent-soft: #3a2a08; --mc-accent-ink: #fde68a;
+      --mc-danger: #f97066; --mc-success: #4ade80; --mc-warning: #fbbf24; --mc-info: #22d3ee;
+      --mc-focus: #fcd34d; --mc-toast-bg: #e9ebed; --mc-toast-ink: #18191a; --mc-scrim: rgba(0,0,0,.6);
+      --mc-shadow-sheet: 0 -8px 32px rgba(0,0,0,.5); --mc-shadow-fab: 0 4px 16px rgba(0,0,0,.6);
+    }
+
+    html { -webkit-text-size-adjust: 100%; }
+    body { font-family: var(--font-sans); }
+    html:not(.theme-cyberpunk):not(.theme-vintage) body { background-color: var(--mc-bg) !important; color: var(--mc-ink) !important; }
+    html:not(.theme-cyberpunk):not(.theme-vintage) .ui-card { background-color: var(--mc-surface) !important; border-color: var(--mc-border) !important; box-shadow: none !important; }
+    html:not(.theme-cyberpunk):not(.theme-vintage) .ui-card-sub { background-color: var(--mc-bg) !important; border-color: var(--mc-border) !important; }
+    html:not(.theme-cyberpunk):not(.theme-vintage) .ui-input { background-color: var(--mc-surface-2) !important; border-color: var(--mc-border-strong) !important; color: var(--mc-ink) !important; }
+    html:not(.theme-cyberpunk):not(.theme-vintage) .ui-text-muted { color: var(--mc-ink-muted) !important; }
+
+    /* Readable accent + status text in light mode (4.5:1) */
+    html:not(.dark) .text-amber-400, html:not(.dark) .text-amber-500, html:not(.dark) .text-amber-600, html:not(.dark) .theme-accent-text { color: var(--mc-accent-ink) !important; }
+    html:not(.dark) .text-emerald-400, html:not(.dark) .text-emerald-500 { color: var(--mc-success) !important; }
+    html:not(.dark) .text-rose-500 { color: var(--mc-danger) !important; }
+    html:not(.dark) .text-cyan-500 { color: var(--mc-info) !important; }
+    html:not(.dark) .text-purple-500 { color: #6d28d9 !important; }
+
+    /* Type: nothing below 12px, inputs 16px, aligned numbers */
+    .text-\[8px\], .text-\[9px\], .text-\[10px\], .text-\[11px\] { font-size: 12px !important; line-height: 16px !important; }
+    input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea { font-size: 16px !important; }
+    .font-mono, #heroOdometer, #heroMileage, #heroCpk, #heroDte { font-variant-numeric: tabular-nums; }
+
+    /* Layout */
+    .min-h-screen { min-height: 100dvh !important; }
+    #appViewportFrame { padding-top: calc(env(safe-area-inset-top) + 8px); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+
+    /* Touch */
+    button, a, label, select { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    button { transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast), border-color var(--dur-fast); }
+    button:active { transform: scale(.97); }
+    :focus-visible { outline: 2px solid var(--mc-focus) !important; outline-offset: 2px; }
+    @media (pointer: coarse) {
+      button, select, input:not([type=checkbox]):not([type=radio]):not([type=file]) { min-height: var(--mc-tap); }
+      button.w-6, button.w-8, button.w-9, button.p-1, button.p-1\.5, button.p-2 { min-width: var(--mc-tap); }
+      input[type=checkbox] { width: 22px; height: 22px; }
+    }
+
+    /* Bottom sheets on phones */
+    .mc-sheet-host { background: var(--mc-scrim) !important; backdrop-filter: none !important; }
+    .mc-sheet-host.flex { animation: mc-fade-in var(--dur-base) var(--ease); }
+    .mc-sheet-host.flex > div { animation: mc-pop-in var(--dur-screen) var(--ease); }
+    @media (max-width: 639px) {
+      .mc-sheet-host { align-items: flex-end !important; padding: 0 !important; }
+      .mc-sheet-host > div {
+        max-width: none !important; width: 100% !important;
+        border-radius: 20px 20px 0 0 !important; border-bottom: 0 !important;
+        max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+        padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
+        box-shadow: var(--mc-shadow-sheet) !important; position: relative;
+      }
+      .mc-sheet-host > div::before {
+        content: ""; display: block; width: 40px; height: 5px; border-radius: 999px;
+        background: var(--mc-border-strong); opacity: .5; margin: -8px auto 12px;
+      }
+      .mc-sheet-host.flex > div { animation: mc-sheet-up var(--dur-screen) var(--ease); }
+      .mc-sheet-host > div.mc-drag { transition: none !important; animation: none !important; }
+    }
+    #settingsDrawer.flex > div { animation: mc-drawer-in var(--dur-screen) var(--ease); padding-top: calc(20px + env(safe-area-inset-top)); padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+
+    /* Bottom navigation (phones & tablets) */
+    #mcBottomNav { display: none; }
+    @media (max-width: 1023px) {
+      #mcBottomNav {
+        display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        background: var(--mc-surface); border-top: 1px solid var(--mc-border);
+        padding: 4px max(8px, env(safe-area-inset-right)) max(env(safe-area-inset-bottom), 8px) max(8px, env(safe-area-inset-left));
+        justify-content: space-around; align-items: stretch;
+      }
+      #appViewportFrame { padding-bottom: calc(var(--mc-nav-h) + env(safe-area-inset-bottom) + 24px) !important; }
+      .mc-hide-phone { display: none !important; }
+      #activityFeedList { max-height: none !important; overflow: visible !important; }
+    }
+    .mc-tab { flex: 1; min-height: 56px; max-width: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--mc-ink-muted); font-size: 12px; font-weight: 500; background: none; border: 0; }
+    .mc-tab .mc-pill { width: 56px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 18px; position: relative; }
+    .mc-tab .mc-pill::after { content: ""; position: absolute; inset: 0; border-radius: 999px; background: var(--mc-accent-soft); transform: scaleX(0); transition: transform var(--dur-base) var(--ease); z-index: -1; }
+    .mc-tab.active { color: var(--mc-accent-ink); font-weight: 600; }
+    .mc-tab.active .mc-pill::after { transform: scaleX(1); }
+    .mc-tab:active { transform: scale(.88); }
+    .mc-tab-main .mc-pill { background: var(--mc-accent); color: var(--mc-on-accent); box-shadow: var(--mc-shadow-fab); width: 52px; height: 40px; font-size: 22px; font-weight: 700; }
+    .mc-tab-main .mc-pill::after { display: none; }
+
+    /* Quick-add list rows */
+    .mc-list { border: 1px solid var(--mc-border); border-radius: 12px; overflow: hidden; background: var(--mc-surface); }
+    .mc-list-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; text-align: left; border: 0; background: none; color: var(--mc-ink); }
+    .mc-list-row + .mc-list-row { border-top: 1px solid var(--mc-border); }
+    .mc-list-row:active { background: var(--mc-surface-2); transform: none; }
+    .mc-list-row .mc-ico { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--mc-surface-2); font-size: 18px; }
+    .mc-list-row .mc-chev { margin-left: auto; color: var(--mc-ink-muted); }
+
+    /* Toast */
+    #appNotificationToast {
+      position: fixed; left: 50%; z-index: 70; transform: translate(-50%, 8px); opacity: 0;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      background: var(--mc-toast-bg); color: var(--mc-toast-ink);
+      border-radius: 12px; padding: 12px 16px; font-size: 14px; font-weight: 600;
+      display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); width: max-content;
+      box-shadow: var(--mc-shadow-fab); transition: transform var(--dur-base) var(--ease), opacity var(--dur-base) var(--ease);
+    }
+    #appNotificationToast.on { transform: translate(-50%, 0); opacity: 1; }
+    @media (max-width: 1023px) { #appNotificationToast { bottom: calc(var(--mc-nav-h) + env(safe-area-inset-bottom) + 16px); } }
+    #appNotificationToast button { min-height: 40px; padding: 0 12px; border-radius: 8px; font-weight: 700; color: var(--mc-accent); background: transparent; border: 0; }
+    html.dark #appNotificationToast button { color: #92400e; }
+
+    /* Offline banner */
+    #mcOfflineBanner { display: none; margin-top: 8px; padding: 10px 12px; border-radius: 12px; font-size: 14px; font-weight: 600; color: var(--mc-warning); background: var(--mc-surface); border: 1px solid var(--mc-warning); }
+    body.mc-offline #mcOfflineBanner { display: flex; gap: 8px; align-items: center; }
+
+    /* Swipe rows */
+    .mc-sw { position: relative; border-radius: 12px; overflow: hidden; }
+    .mc-swbg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 20px; background: var(--mc-danger); color: #fff; font-weight: 700; font-size: 14px; border-radius: 12px; }
+    .mc-sw > .mc-row { position: relative; touch-action: pan-y; transition: transform var(--dur-base) var(--ease); background: var(--mc-surface) !important; }
+    .mc-sw > .mc-row.moving { transition: none; }
+
+    /* Motion */
+    @keyframes mc-fade-in { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes mc-pop-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+    @keyframes mc-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+    @keyframes mc-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+    @keyframes mc-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    .mc-anim > * { animation: mc-rise 360ms var(--ease) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+    .mc-rise { animation: mc-rise 360ms var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+    }
   </style>
 </head>
 <body class="font-sans antialiased min-h-screen transition-colors duration-200 flex flex-col items-center">
@@ -110,7 +256,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-base font-bold tracking-tight text-zinc-900 dark:text-white">MotorLog Pro</h1>
           </div>
-          <p class="text-[11px] ui-text-muted hidden sm:block">Unified Rider & Driver Ledger • 2W & 4W Companion</p>
+          <p class="text-[11px] ui-text-muted hidden lg:block">Unified Rider & Driver Ledger • 2W & 4W Companion</p>
         </div>
       </div>
 
@@ -133,7 +279,7 @@
         </button>
 
         <!-- Rider Profile Chip / Trigger -->
-        <button onclick="openModal('profileModal')" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl ui-card-sub border text-xs font-semibold hover:border-amber-500/50 transition shadow-sm">
+        <button onclick="openModal('profileModal')" class="mc-hide-phone flex items-center gap-1.5 px-3 py-1.5 rounded-xl ui-card-sub border text-xs font-semibold hover:border-amber-500/50 transition shadow-sm">
           <span id="headerProfileAvatar" class="w-5 h-5 rounded-full bg-amber-500 text-black font-bold text-[10px] flex items-center justify-center">R</span>
           <span id="headerProfileName" class="text-xs font-medium max-w-[90px] sm:max-w-[130px] truncate">Primary Rider</span>
         </button>
@@ -144,11 +290,13 @@
         </button>
 
         <!-- + Add Vehicle Button -->
-        <button onclick="openModal('addVehicleModal')" class="px-3.5 py-1.5 theme-accent-bg text-black text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1">
+        <button onclick="openModal('addVehicleModal')" class="mc-hide-phone px-3.5 py-1.5 theme-accent-bg text-black text-xs font-bold rounded-xl shadow-sm transition flex items-center gap-1">
           <span>+ Vehicle</span>
         </button>
       </div>
     </header>
+
+    <div id="mcOfflineBanner" role="status"><span aria-hidden="true">⚠️</span><span>Offline — changes are saved on this device and will sync when you're back online.</span></div>
 
     <!-- HORIZONTAL MULTI-VEHICLE SWITCHER TABS & REORDER -->
     <section class="mt-3">
@@ -177,7 +325,7 @@
 
           <input 
             type="text" 
-            id="smartCommandInput" 
+            id="smartCommandInput" enterkeyhint="send" autocomplete="off" aria-label="Quick log"
             oninput="handleSmartInputLive(this.value)"
             onkeydown="if(event.key === 'Enter') commitSmartCommand()"
             placeholder="Quick log e.g. 'Filled petrol 950rs odo 3850 full tank' or 'Chain lube at 3800'..." 
@@ -223,7 +371,7 @@
     </section>
 
     <!-- 4 HERO TELEMETRY STRIP -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-1">
+    <section id="heroStrip" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-1">
       <div class="ui-card p-3.5 rounded-2xl border">
         <div class="flex items-center justify-between mb-1">
           <span class="text-[10px] font-mono uppercase font-bold ui-text-muted">Odometer</span>
@@ -400,7 +548,7 @@
         </div>
 
         <!-- Activity Ledger with Smart Search & Inline Edit -->
-        <div class="ui-card rounded-2xl p-4 border">
+        <div id="ledgerCard" class="scroll-mt-4 ui-card rounded-2xl p-4 border">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h2 class="text-xs font-mono font-bold uppercase text-zinc-800 dark:text-zinc-200">Activity Ledger</h2>
@@ -414,7 +562,8 @@
                 id="ledgerSearchInput" 
                 oninput="handleLedgerSearch(this.value)" 
                 placeholder="Search logs..." 
-                class="ui-card-sub border rounded-xl px-2.5 py-1 text-[11px] font-mono focus:outline-none w-28 sm:w-36"
+                type="search" enterkeyhint="search" aria-label="Search logs"
+                class="ui-card-sub border rounded-xl px-2.5 py-1 text-[11px] font-mono focus:outline-none w-full sm:w-40"
               />
 
               <!-- Filter Tabs -->
@@ -439,6 +588,47 @@
 
   </div> <!-- End App Viewport Frame -->
 
+
+  <!-- MOBILE CORE: BOTTOM NAVIGATION -->
+  <nav id="mcBottomNav" aria-label="Main">
+    <button type="button" class="mc-tab active" data-tab="home" onclick="mcNav('home')"><span class="mc-pill" aria-hidden="true">🏠</span><span>Home</span></button>
+    <button type="button" class="mc-tab" data-tab="history" onclick="mcNav('history')"><span class="mc-pill" aria-hidden="true">🧾</span><span>History</span></button>
+    <button type="button" class="mc-tab mc-tab-main" data-tab="add" onclick="mcNav('add')" aria-label="Add a log"><span class="mc-pill" aria-hidden="true">+</span><span>Log</span></button>
+    <button type="button" class="mc-tab" data-tab="garage" onclick="mcNav('garage')"><span class="mc-pill" aria-hidden="true">🏍️</span><span>Garage</span></button>
+    <button type="button" class="mc-tab" data-tab="profile" onclick="mcNav('profile')"><span class="mc-pill" aria-hidden="true">👤</span><span>Profile</span></button>
+  </nav>
+
+  <!-- MOBILE CORE: QUICK ADD SHEET -->
+  <div id="quickAddModal" onclick="handleBackdropClick(event,'quickAddModal')" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="ui-card max-w-sm w-full rounded-3xl p-5 shadow-2xl border">
+      <div class="flex items-center justify-between pb-3 mb-3">
+        <h3 class="text-lg font-bold">Add to log</h3>
+        <button type="button" onclick="closeModal('quickAddModal')" class="w-9 h-9 rounded-xl ui-text-muted" aria-label="Close">✕</button>
+      </div>
+      <div class="mc-list">
+        <button type="button" class="mc-list-row" onclick="mcQuick('fuel')"><span class="mc-ico">⛽</span><span><b class="block">Fuel fill-up</b><span class="text-sm ui-text-muted">Litres worked out from your price</span></span><span class="mc-chev">›</span></button>
+        <button type="button" class="mc-list-row" onclick="mcQuick('service')"><span class="mc-ico">🔧</span><span><b class="block">Service &amp; parts</b><span class="text-sm ui-text-muted">Resets the wear trackers you tick</span></span><span class="mc-chev">›</span></button>
+        <button type="button" class="mc-list-row" onclick="mcQuick('bill')"><span class="mc-ico">🧾</span><span><b class="block">Add bill</b><span class="text-sm ui-text-muted">Enter a receipt, photo optional</span></span><span class="mc-chev">›</span></button>
+        <button type="button" class="mc-list-row" onclick="mcQuick('trip')"><span class="mc-ico">🗺️</span><span><b class="block">Roadtrip</b><span class="text-sm ui-text-muted">Distance, fuel and tolls</span></span><span class="mc-chev">›</span></button>
+        <button type="button" class="mc-list-row" onclick="mcQuick('docs')"><span class="mc-ico">🛡️</span><span><b class="block">Expiries</b><span class="text-sm ui-text-muted">Insurance, PUC and registration</span></span><span class="mc-chev">›</span></button>
+        <button type="button" class="mc-list-row" onclick="mcQuick('odo')"><span class="mc-ico">📟</span><span><b class="block">Update odometer</b><span class="text-sm ui-text-muted">Calibrate the current reading</span></span><span class="mc-chev">›</span></button>
+        <button type="button" class="mc-list-row" onclick="mcQuick('vehicle')"><span class="mc-ico">➕</span><span><b class="block">Add vehicle</b><span class="text-sm ui-text-muted">Bike, scooter or car</span></span><span class="mc-chev">›</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOBILE CORE: CONFIRM SHEET -->
+  <div id="mcConfirmModal" onclick="handleBackdropClick(event,'mcConfirmModal')" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="ui-card max-w-sm w-full rounded-3xl p-5 shadow-2xl border space-y-3">
+      <h3 id="mcConfirmTitle" class="text-lg font-bold">Are you sure?</h3>
+      <p id="mcConfirmBody" class="text-sm ui-text-muted leading-relaxed"></p>
+      <div class="flex gap-2.5 pt-2">
+        <button type="button" onclick="closeModal('mcConfirmModal')" class="flex-1 py-2.5 rounded-xl ui-card-sub border text-sm font-semibold">Cancel</button>
+        <button type="button" id="mcConfirmOk" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold">Delete</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SLIDE-OVER FLEET & SETTINGS DRAWER -->
   <div id="settingsDrawer" onclick="handleBackdropClick(event, 'settingsDrawer')" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden justify-start transition-opacity">
     <div onclick="event.stopPropagation()" class="w-full max-w-sm ui-card h-full p-5 overflow-y-auto flex flex-col justify-between shadow-2xl border-r">
@@ -448,7 +638,7 @@
             <span class="text-amber-500 text-lg">⚡</span>
             <div>
               <h3 class="text-sm font-bold">Garage & Settings</h3>
-              <p class="text-[10px] ui-text-muted font-mono">MotorLog Pro v4.2</p>
+              <p class="text-[10px] ui-text-muted font-mono">MotorLog Pro v4.8</p>
             </div>
           </div>
           <button onclick="closeDrawer('settingsDrawer')" class="text-zinc-400 hover:text-zinc-900 dark:hover:text-white">✕</button>
@@ -553,7 +743,7 @@
           </div>
 
           <div class="flex items-center justify-between">
-            <span class="font-mono font-bold text-amber-500 text-[11px] uppercase">MotorLog Pro v4.7</span>
+            <span class="font-mono font-bold text-amber-500 text-[11px] uppercase">MotorLog Pro v4.8</span>
             <span class="text-[9px] font-mono px-2 py-0.5 rounded-full ui-card border text-emerald-400">Verified Build</span>
           </div>
 
@@ -1332,6 +1522,10 @@ service cloud.firestore {
     let firestoreUnsubscribe = null;
     let authMode = 'login';
     let cloudInitialSyncDone = false;
+    let mcConfirmBypass = false;
+    let mcLastAnimatedVehicle = null;
+    let mcStaggerNext = true;
+    const MC_RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
     function escapeHtml(str) {
       return String(str ?? '').replace(/[&<>"']/g, c => ({
@@ -1411,6 +1605,7 @@ service cloud.firestore {
     let ledgerSearchQuery = '';
 
     window.onload = function() {
+      mcInit();
       initStorage();
       initPreferences();
       setupDatePickers();
@@ -1432,7 +1627,8 @@ service cloud.firestore {
       isDarkTheme = savedTheme ? savedTheme === 'dark' : true;
       applyThemeUI();
 
-      const savedStyle = localStorage.getItem('motolog_v3_style') || 'dark';
+      const systemDark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+      const savedStyle = localStorage.getItem('motolog_v3_style') || (systemDark ? 'dark' : 'light');
       setGlobalThemeStyle(savedStyle, false);
 
       const savedAccent = localStorage.getItem('motolog_v3_accent') || 'amber';
@@ -1500,6 +1696,8 @@ service cloud.firestore {
     }
 
     function applyThemeUI() {
+      const tc = document.getElementById('mcThemeColor');
+      if (tc) tc.setAttribute('content', isDarkTheme ? '#0e0f10' : '#f6f6f4');
       if (isDarkTheme) {
         document.documentElement.classList.add('dark');
         document.getElementById('themeIcon').innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>`;
@@ -1851,7 +2049,12 @@ service cloud.firestore {
     function deleteProfile(pid) {
       if (profiles.length <= 1) return;
       const target = profiles.find(p => p.id === pid);
-      if (!confirm(`Delete profile "${target?.name || ''}" and all its vehicles and logs? This cannot be undone.`)) return;
+      if (!mcConfirmBypass) {
+        mcConfirm('Delete profile?', `"${target?.name || ''}" and all its vehicles and logs will be removed. This cannot be undone.`, 'Delete profile', () => {
+          mcConfirmBypass = true; deleteProfile(pid); mcConfirmBypass = false;
+        });
+        return;
+      }
       profiles = profiles.filter(p => p.id !== pid);
       vehicles = vehicles.filter(v => v.profileId !== pid);
       logs = logs.filter(l => l.profileId !== pid);
@@ -1982,6 +2185,8 @@ service cloud.firestore {
 
       if (tab === 'login' || tab === 'signup') {
         if (form) form.classList.remove('hidden');
+        const passEl = document.getElementById('authPassword');
+        if (passEl) passEl.setAttribute('autocomplete', tab === 'signup' ? 'new-password' : 'current-password');
         if (tab === 'signup') {
           if (nameBox) nameBox.classList.remove('hidden');
           if (phoneBox) phoneBox.classList.remove('hidden');
@@ -2350,6 +2555,11 @@ service cloud.firestore {
 
       renderVehicleTabs();
       renderHeroStats(bike);
+      if (mcLastAnimatedVehicle !== bike.id) {
+        mcLastAnimatedVehicle = bike.id;
+        mcStaggerNext = true;
+        mcAnimateArrival();
+      }
       renderSpecs(bike);
       renderWearBars(bike);
       renderChart(bike);
@@ -2608,7 +2818,7 @@ service cloud.firestore {
               x: { grid: { color: gridColor }, ticks: { color: textColor } }
             },
             plugins: {
-              legend: { labels: { color: textColor, font: { family: 'Space Grotesk', size: 10 } } }
+              legend: { labels: { color: textColor, font: { family: 'ui-monospace', size: 10 } } }
             }
           }
         });
@@ -2636,7 +2846,7 @@ service cloud.firestore {
             plugins: {
               legend: {
                 position: 'bottom',
-                labels: { color: textColor, font: { family: 'Space Grotesk', size: 10 }, boxWidth: 10 }
+                labels: { color: textColor, font: { family: 'ui-monospace', size: 10 }, boxWidth: 10 }
               }
             },
             cutout: '74%'
@@ -2667,9 +2877,17 @@ service cloud.firestore {
         return;
       }
 
-      bikeLogs.forEach(l => {
+      const stagger = mcStaggerNext && !MC_RM.matches;
+      mcStaggerNext = false;
+      list.classList.toggle('mc-anim', stagger);
+      bikeLogs.forEach((l, i) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'mc-sw';
+        wrap.style.setProperty('--i', Math.min(i, 12));
+        wrap.innerHTML = '<span class="mc-swbg" aria-hidden="true">Delete</span>';
         const item = document.createElement('div');
-        item.className = "p-3 ui-card-sub border rounded-xl flex items-center justify-between transition hover:border-zinc-400 dark:hover:border-zinc-700";
+        item.dataset.id = l.id;
+        item.className = "mc-row p-3 ui-card-sub border rounded-xl flex items-center justify-between transition hover:border-zinc-400 dark:hover:border-zinc-700";
 
         let badge = '<span class="text-amber-500">⛽</span>';
         if (l.type === 'service') badge = '<span class="text-cyan-500">🔧</span>';
@@ -2687,16 +2905,18 @@ service cloud.firestore {
           </div>
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold font-mono">-${cur()}${(l.amount || 0).toLocaleString()}</span>
-            <button onclick="openEditLogModal('${l.id}')" title="Edit Log" class="p-1 text-zinc-400 hover:text-amber-500 text-xs">✏️</button>
-            <button onclick="deleteLog('${l.id}')" title="Delete Log" class="p-1 text-zinc-400 hover:text-rose-500 text-xs">✕</button>
+            <button onclick="if(!mcSwiped) openEditLogModal('${l.id}')" title="Edit Log" aria-label="Edit log" class="p-1 text-zinc-400 hover:text-amber-500 text-xs">✏️</button>
+            <button onclick="if(!mcSwiped) deleteLog('${l.id}')" title="Delete Log" aria-label="Delete log" class="p-1 text-zinc-400 hover:text-rose-500 text-xs">✕</button>
           </div>
         `;
-        list.appendChild(item);
+        wrap.appendChild(item);
+        list.appendChild(wrap);
       });
     }
 
     function filterLogs(tab) {
       logFilter = tab;
+      mcStaggerNext = true;
       ['all', 'fuel', 'service', 'trip'].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         if (!btn) return;
@@ -3151,11 +3371,21 @@ service cloud.firestore {
     }
 
     function deleteLog(id) {
-      if (!confirm("Delete this log entry?")) return;
+      const idx = logs.findIndex(l => l.id === id);
+      if (idx === -1) return;
+      const removed = logs[idx];
       logs = logs.filter(l => l.id !== id);
       persist();
       render();
-      showToast("Log entry deleted");
+      showToast("Log entry deleted", {
+        actionLabel: 'Undo',
+        onAction: () => {
+          if (!logs.some(l => l.id === removed.id)) logs.splice(Math.min(idx, logs.length), 0, removed);
+          persist();
+          render();
+          showToast("Log restored");
+        }
+      });
     }
 
     function openOdoQuickEdit() {
@@ -3317,7 +3547,7 @@ service cloud.firestore {
     function exportCompleteDataBackup() {
       const backup = {
         app: "MotorLog Pro",
-        version: "4.7",
+        version: "4.8",
         exportTimestamp: new Date().toISOString(),
         profiles: profiles,
         vehicles: vehicles,
@@ -3366,16 +3596,42 @@ service cloud.firestore {
       reader.readAsText(file);
     }
 
-    function showToast(msg) {
+    let mcToastTimer = null;
+    function showToast(msg, opts = {}) {
       const existing = document.getElementById('appNotificationToast');
       if (existing) existing.remove();
+      clearTimeout(mcToastTimer);
 
       const box = document.createElement('div');
       box.id = 'appNotificationToast';
-      box.className = 'fixed top-5 left-1/2 transform -translate-x-1/2 bg-amber-500 text-black px-4 py-2 rounded-xl text-xs font-bold shadow-2xl z-50 animate-bounce';
-      box.textContent = msg;
+      box.setAttribute('role', 'status');
+      const text = document.createElement('span');
+      text.textContent = msg;
+      box.appendChild(text);
+      if (opts.actionLabel && typeof opts.onAction === 'function') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = opts.actionLabel;
+        btn.onclick = () => { box.remove(); clearTimeout(mcToastTimer); opts.onAction(); };
+        box.appendChild(btn);
+      }
       document.body.appendChild(box);
-      setTimeout(() => box.remove(), 2800);
+      void box.offsetWidth;
+      box.classList.add('on');
+      mcToastTimer = setTimeout(() => {
+        box.classList.remove('on');
+        setTimeout(() => box.remove(), 250);
+      }, opts.actionLabel ? 5000 : 3200);
+    }
+
+    // Bottom-sheet confirmation (replaces browser confirm())
+    function mcConfirm(title, body, okLabel, onOk) {
+      document.getElementById('mcConfirmTitle').textContent = title;
+      document.getElementById('mcConfirmBody').textContent = body;
+      const ok = document.getElementById('mcConfirmOk');
+      ok.textContent = okLabel || 'Delete';
+      ok.onclick = () => { closeModal('mcConfirmModal'); onOk(); };
+      openModal('mcConfirmModal');
     }
 
     function handleBackdropClick(event, id) {
@@ -3385,25 +3641,52 @@ service cloud.firestore {
       }
     }
 
-    function openDrawer(id) {
-      const d = document.getElementById(id);
-      if (d) { d.classList.remove('hidden'); d.classList.add('flex'); }
-    }
+    // ---- Overlays (sheets & drawer) wired to history so Android back / iOS swipe-back close them ----
+    const overlayStack = [];
+    let mcIgnorePop = false;
+    let mcClosingViaPop = false;
+    let mcPendingPush = null;
 
-    function closeDrawer(id) {
-      const d = document.getElementById(id);
-      if (d) { d.classList.add('hidden'); d.classList.remove('flex'); }
-    }
-
-    function openModal(id) {
+    function mcShowOverlay(id) {
       const el = document.getElementById(id);
-      if (el) { el.classList.remove('hidden'); el.classList.add('flex'); }
+      if (!el) return;
+      el.classList.remove('hidden'); el.classList.add('flex');
+      if (!overlayStack.includes(id)) {
+        overlayStack.push(id);
+        if (mcIgnorePop) mcPendingPush = id;
+        else history.pushState({ mcOverlay: id }, '');
+      }
+      document.body.style.overflow = 'hidden';
     }
 
-    function closeModal(id) {
+    function mcHideOverlay(id) {
       const el = document.getElementById(id);
-      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
+      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); const c = el.firstElementChild; if (c) c.style.transform = ''; }
+      const i = overlayStack.indexOf(id);
+      if (i === -1) return;
+      const wasTop = i === overlayStack.length - 1;
+      overlayStack.splice(i, 1);
+      if (!overlayStack.length) document.body.style.overflow = '';
+      if (!mcClosingViaPop && wasTop && history.state && history.state.mcOverlay === id) {
+        mcIgnorePop = true;
+        history.back();
+      }
     }
+
+    window.addEventListener('popstate', () => {
+      if (mcIgnorePop) {
+        mcIgnorePop = false;
+        if (mcPendingPush) { history.pushState({ mcOverlay: mcPendingPush }, ''); mcPendingPush = null; }
+        return;
+      }
+      const top = overlayStack[overlayStack.length - 1];
+      if (top) { mcClosingViaPop = true; mcHideOverlay(top); mcClosingViaPop = false; }
+    });
+
+    function openDrawer(id) { mcShowOverlay(id); }
+    function closeDrawer(id) { mcHideOverlay(id); }
+    function openModal(id) { mcShowOverlay(id); }
+    function closeModal(id) { mcHideOverlay(id); }
 
     // Sandbox-safe clipboard copy fallback
     function copySecurityRules() {
@@ -3431,6 +3714,177 @@ service cloud.firestore {
         showToast("Copy failed.");
       }
       document.body.removeChild(ta);
+    }
+
+
+    // ================= MOBILE CORE HELPERS =================
+    function mcCountUp(el, to, decimals) {
+      if (!el || MC_RM.matches || !isFinite(to) || to <= 0) return;
+      const final = el.textContent;
+      const t0 = performance.now(), D = 650;
+      const step = t => {
+        const p = Math.min(1, (t - t0) / D);
+        const v = to * (1 - Math.pow(1 - p, 3));
+        el.textContent = p < 1 ? (decimals ? v.toFixed(decimals) : Math.round(v).toLocaleString()) : final;
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+
+    function mcAnimateArrival() {
+      if (MC_RM.matches) return;
+      document.querySelectorAll('#heroStrip > div').forEach((card, i) => {
+        card.classList.remove('mc-rise'); card.style.setProperty('--i', i);
+        void card.offsetWidth; card.classList.add('mc-rise');
+      });
+      const odo = document.getElementById('heroOdometer');
+      mcCountUp(odo, parseInt((odo?.textContent || '').replace(/[^\d]/g, ''), 10), 0);
+      const mil = document.getElementById('heroMileage');
+      mcCountUp(mil, parseFloat(mil?.textContent), 1);
+    }
+
+    function mcSetActiveTab(tab) {
+      document.querySelectorAll('#mcBottomNav .mc-tab').forEach(b => {
+        const on = b.dataset.tab === tab;
+        b.classList.toggle('active', on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+    }
+
+    function mcNav(tab) {
+      if (tab === 'home') { window.scrollTo({ top: 0, behavior: MC_RM.matches ? 'auto' : 'smooth' }); mcSetActiveTab('home'); }
+      else if (tab === 'history') { document.getElementById('ledgerCard')?.scrollIntoView({ behavior: MC_RM.matches ? 'auto' : 'smooth', block: 'start' }); mcSetActiveTab('history'); }
+      else if (tab === 'add') openModal('quickAddModal');
+      else if (tab === 'garage') openDrawer('settingsDrawer');
+      else if (tab === 'profile') openModal('profileModal');
+    }
+
+    function mcQuick(kind) {
+      closeModal('quickAddModal');
+      if (kind === 'fuel') openFuelModal();
+      else if (kind === 'service') openServiceModal();
+      else if (kind === 'bill') openInvoiceScannerModal();
+      else if (kind === 'trip') openModal('roadtripModal');
+      else if (kind === 'docs') openModal('docsModal');
+      else if (kind === 'odo') openOdoQuickEdit();
+      else if (kind === 'vehicle') openModal('addVehicleModal');
+    }
+
+    // Swipe a ledger row left to delete (tap ✕ does the same)
+    let mcSw = null;
+    let mcSwiped = false;
+    function mcInitSwipe() {
+      const list = document.getElementById('activityFeedList');
+      if (!list) return;
+      list.addEventListener('pointerdown', e => {
+        const r = e.target.closest('.mc-sw > .mc-row');
+        if (r && e.pointerType !== 'mouse') mcSw = { r, x: e.clientX, y: e.clientY, dx: 0, on: false };
+      });
+      list.addEventListener('pointermove', e => {
+        if (!mcSw) return;
+        const dx = e.clientX - mcSw.x, dy = e.clientY - mcSw.y;
+        if (!mcSw.on) {
+          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { mcSw.on = true; mcSw.r.classList.add('moving'); try { mcSw.r.setPointerCapture(e.pointerId); } catch (_) {} }
+          else if (Math.abs(dy) > 10) { mcSw = null; return; }
+          else return;
+        }
+        mcSw.dx = Math.min(0, Math.max(-160, dx));
+        mcSw.r.style.transform = `translateX(${mcSw.dx}px)`;
+      });
+      const end = () => {
+        if (!mcSw) return;
+        const { r, dx, on } = mcSw; mcSw = null;
+        if (!on) return;
+        mcSwiped = true; setTimeout(() => { mcSwiped = false; }, 80);
+        r.classList.remove('moving'); r.style.transform = '';
+        if (dx < -90) setTimeout(() => deleteLog(r.dataset.id), 180);
+      };
+      list.addEventListener('pointerup', end);
+      list.addEventListener('pointercancel', end);
+    }
+
+    // Drag a bottom sheet down to close it (phones)
+    function mcInitSheetDrag() {
+      document.querySelectorAll('.mc-sheet-host > div').forEach(sheet => {
+        let dg = null;
+        sheet.addEventListener('pointerdown', e => {
+          if (window.innerWidth >= 640 || e.pointerType === 'mouse') return;
+          if (e.target.closest('input,select,textarea,button,a,label,canvas') || sheet.scrollTop > 0) return;
+          dg = { y: e.clientY, dy: 0, on: false, id: e.pointerId };
+        });
+        sheet.addEventListener('pointermove', e => {
+          if (!dg) return;
+          const dy = e.clientY - dg.y;
+          if (!dg.on) {
+            if (dy > 8) { dg.on = true; sheet.classList.add('mc-drag'); try { sheet.setPointerCapture(dg.id); } catch (_) {} }
+            else if (dy < -8) { dg = null; return; }
+            else return;
+          }
+          dg.dy = Math.max(0, dy);
+          sheet.style.transform = `translateY(${dg.dy}px)`;
+        });
+        const dEnd = () => {
+          if (!dg) return;
+          const { dy, on } = dg; dg = null;
+          sheet.classList.remove('mc-drag');
+          if (!on) return;
+          if (dy > 100) closeModal(sheet.parentElement.id);
+          else sheet.style.transform = '';
+        };
+        sheet.addEventListener('pointerup', dEnd);
+        sheet.addEventListener('pointercancel', dEnd);
+      });
+    }
+
+    // Right keyboards, labels and autofill hints on every field
+    function mcEnhanceFields() {
+      document.querySelectorAll('input[type=number]').forEach(inp => {
+        const decimal = (inp.step && inp.step.includes('.')) || /cost|rate|litre|tank|mileage|amount|parts|labor|fuel/i.test(inp.id);
+        inp.setAttribute('inputmode', decimal ? 'decimal' : 'numeric');
+        if (!inp.hasAttribute('enterkeyhint')) inp.setAttribute('enterkeyhint', 'done');
+      });
+      ['newProfileName', 'editProfileName', 'authRiderName', 'authIceName', 'editProfileIceName'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.setAttribute('autocapitalize', 'words'); el.setAttribute('autocomplete', id === 'authRiderName' ? 'name' : 'off'); }
+      });
+      const email = document.getElementById('authEmail');
+      if (email) { email.setAttribute('autocomplete', 'email'); email.setAttribute('autocapitalize', 'off'); email.setAttribute('inputmode', 'email'); }
+      const pass = document.getElementById('authPassword');
+      if (pass) pass.setAttribute('autocomplete', 'current-password');
+      ['authPhoneNumber', 'editProfilePhone'].forEach(id => document.getElementById(id)?.setAttribute('autocomplete', 'tel'));
+      const reg = document.getElementById('docRegNumber');
+      if (reg) { reg.setAttribute('autocapitalize', 'characters'); reg.setAttribute('autocomplete', 'off'); }
+      document.querySelectorAll('button[title]:not([aria-label])').forEach(b => b.setAttribute('aria-label', b.title));
+    }
+
+    function mcUpdateOnline() {
+      document.body.classList.toggle('mc-offline', !navigator.onLine);
+    }
+
+    function mcInit() {
+      document.querySelectorAll('[id$="Modal"].fixed').forEach(m => m.classList.add('mc-sheet-host'));
+      const vt = document.querySelector('button[onclick="toggleViewportMode()"]');
+      if (vt) vt.classList.add('mc-hide-phone');
+      mcEnhanceFields();
+      mcInitSwipe();
+      mcInitSheetDrag();
+      mcUpdateOnline();
+      window.addEventListener('online', () => { mcUpdateOnline(); showToast('Back online — syncing.'); });
+      window.addEventListener('offline', mcUpdateOnline);
+
+      const ledger = document.getElementById('ledgerCard');
+      if (ledger && 'IntersectionObserver' in window) {
+        new IntersectionObserver(entries => {
+          if (overlayStack.length) return;
+          entries.forEach(en => mcSetActiveTab(en.isIntersecting ? 'history' : 'home'));
+        }, { rootMargin: '0px 0px -55% 0px' }).observe(ledger);
+      }
+
+      if (window.matchMedia) {
+        matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', ev => {
+          if (!localStorage.getItem('motolog_v3_style')) setGlobalThemeStyle(ev.matches ? 'dark' : 'light', false);
+        });
+      }
     }
 
     // EXPOSE METHODS TO GLOBAL WINDOW
@@ -3499,6 +3953,10 @@ service cloud.firestore {
     window.openIceQuickModal = openIceQuickModal;
     window.exportCompleteDataBackup = exportCompleteDataBackup;
     window.importCompleteDataBackup = importCompleteDataBackup;
+    window.mcNav = mcNav;
+    window.mcQuick = mcQuick;
+    window.mcConfirm = mcConfirm;
+    Object.defineProperty(window, 'mcSwiped', { get: () => mcSwiped });
   </script>
 </body>
 </html>
