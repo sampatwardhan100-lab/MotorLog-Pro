@@ -1,5 +1,10 @@
 # MotorLog-Pro
-MotorLog Pro v4.8 is a lightweight, offline-first vehicle telemetry and expense tracker designed for 2-wheelers and 4-wheelers. Architected by Sameer Sanjay Patwardhan, it combines natural language and voice logging, dual-trigger maintenance tracking (distance and time), real-world fuel economy calibration against OEM benchmarks, and emergency roadside (ICE) access into a single, responsive app with cloud sync and full offline data portability.
+MotorLog Pro v4.9 is a lightweight, offline-first vehicle telemetry and expense tracker designed for 2-wheelers and 4-wheelers. Architected by Sameer Sanjay Patwardhan, it combines natural language and voice logging, dual-trigger maintenance tracking (distance and time), real-world fuel economy calibration against OEM benchmarks, and emergency roadside (ICE) access into a single, responsive app with cloud sync and full offline data portability.
+
+## What's new in v4.9 — app icon and install
+- New Gauge logo, app icon and favicon (in `icons/`)
+- Installs to the home screen like an app (iPhone: Share → Add to Home Screen; Android/Chrome: Install app)
+- Opens offline after the first visit; your data was already stored on the device
 
 ## What's new in v4.8 — Mobile Core
 - Phone-first layout from the Mobile Core design system: light and dark themes that follow your phone, system fonts, 16px inputs (no iOS zoom), nothing smaller than 12px, 48px tap targets, notch and home-bar safe areas

@@ -6,7 +6,12 @@
   <meta name="theme-color" id="mcThemeColor" content="#0e0f10">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>MotorLog Pro v4.8 | Unified Rider Companion & Multi-Vehicle Cockpit</title>
+  <meta name="apple-mobile-web-app-title" content="MotorLog">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <title>MotorLog Pro v4.9 | Unified Rider Companion & Multi-Vehicle Cockpit</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com/3.4.16"></script>
@@ -254,6 +259,7 @@
         </button>
         <div>
           <div class="flex items-center gap-2">
+            <img src="icons/icon.svg" alt="" width="28" height="28" class="rounded-lg shrink-0">
             <h1 class="text-base font-bold tracking-tight text-zinc-900 dark:text-white">MotorLog Pro</h1>
           </div>
           <p class="text-[11px] ui-text-muted hidden lg:block">Unified Rider & Driver Ledger • 2W & 4W Companion</p>
@@ -638,7 +644,7 @@
             <span class="text-amber-500 text-lg">⚡</span>
             <div>
               <h3 class="text-sm font-bold">Garage & Settings</h3>
-              <p class="text-[10px] ui-text-muted font-mono">MotorLog Pro v4.8</p>
+              <p class="text-[10px] ui-text-muted font-mono">MotorLog Pro v4.9</p>
             </div>
           </div>
           <button onclick="closeDrawer('settingsDrawer')" class="text-zinc-400 hover:text-zinc-900 dark:hover:text-white">✕</button>
@@ -743,7 +749,7 @@
           </div>
 
           <div class="flex items-center justify-between">
-            <span class="font-mono font-bold text-amber-500 text-[11px] uppercase">MotorLog Pro v4.8</span>
+            <span class="font-mono font-bold text-amber-500 text-[11px] uppercase">MotorLog Pro v4.9</span>
             <span class="text-[9px] font-mono px-2 py-0.5 rounded-full ui-card border text-emerald-400">Verified Build</span>
           </div>
 
@@ -1605,6 +1611,9 @@ service cloud.firestore {
     let ledgerSearchQuery = '';
 
     window.onload = function() {
+      if ('serviceWorker' in navigator && location.protocol === 'https:') {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Offline mode unavailable:', err));
+      }
       mcInit();
       initStorage();
       initPreferences();
@@ -3547,7 +3556,7 @@ service cloud.firestore {
     function exportCompleteDataBackup() {
       const backup = {
         app: "MotorLog Pro",
-        version: "4.8",
+        version: "4.9",
         exportTimestamp: new Date().toISOString(),
         profiles: profiles,
         vehicles: vehicles,
