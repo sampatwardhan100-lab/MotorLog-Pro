@@ -1,8 +1,16 @@
 # MotorLog-Pro
 MotorLog Pro v4.9 is a lightweight, offline-first vehicle telemetry and expense tracker designed for 2-wheelers and 4-wheelers. Architected by Sameer Sanjay Patwardhan, it combines natural language and voice logging, dual-trigger maintenance tracking (distance and time), real-world fuel economy calibration against OEM benchmarks, and emergency roadside (ICE) access into a single, responsive app with cloud sync and full offline data portability.
 
-## Beta: MotorLog 5.0 (Mobile Core)
-A full rebuild of the app on the Mobile Core design system, for testing: `beta/` → https://sampatwardhan100-lab.github.io/MotorLog-Pro/beta/
+## What's new in v5.0 — rebuilt on Mobile Core
+- New Home, History, Garage and Profile screens with a bottom bar (side rail on iPad and Mac)
+- One-tap "Log fuel" button and a bigger Quick log that understands plain words
+- Forms in bottom sheets; Back and swipe-down close them, and unsaved changes are protected
+- Gestures: swipe entries left to delete or right to log again, press and hold for more, swipe the overview to switch vehicles, pull down to sync
+- Emergency card on Home, editable maintenance items, a working service-history PDF
+- Same data and sign-in as v4.9. The previous version stays available at `v4/`
+
+## Beta channel
+Future test builds go to `beta/` → https://sampatwardhan100-lab.github.io/MotorLog-Pro/beta/
 - Home, History, Garage and Profile tabs; one-tap "Log fuel" button; forms in bottom sheets
 - Stores its data separately from the live app and syncs to its own cloud copy, so testing never touches live data
 - "Copy data from MotorLog" in Profile brings your live garage in to test with
