@@ -217,8 +217,8 @@ li.mc-new::after { content:""; position:absolute; inset:0; background:var(--acce
 
 /* Sharing */
 .dur-check { color:var(--accent-ink); opacity:0; display:inline-flex; }
-[data-act="shareDur"][aria-pressed="true"] .dur-check { opacity:1; }
-[data-act="shareDur"][aria-pressed="true"] .mc-row-title { font-weight:600 !important; }
+[data-act="pickOpt"][aria-pressed="true"] .dur-check { opacity:1; }
+[data-act="pickOpt"][aria-pressed="true"] .mc-row-title { font-weight:600 !important; }
 .new-note { margin:0; width:100%; border-color:var(--accent); background:var(--accent-soft); color:var(--accent-ink); }
 .new-note .mc-row-sub { color:var(--accent-ink); opacity:.85; }
 .new-note .mc-row-lead { background:var(--surface); }
@@ -378,7 +378,7 @@ body.offline .mc-banner.offline-only { display:flex; }
 // MotorLog Pro 5.0 beta — rebuilt on the Mobile Core design system
 // Data model is the same as v4.x; beta keeps its own storage and cloud copy.
 // ============================================================
-const APP_VERSION = '5.1 beta 1';
+const APP_VERSION = '5.1 beta 2';
 const NS = 'motolog_beta_';     // beta storage
 const LIVE = 'motolog_v3_';     // live app storage (read-only here)
 const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -392,85 +392,6 @@ const FIREBASE_DEFAULT = {
   appId: "1:1016741923299:web:1a28d7ef3da5bd4746f8d6"
 };
 const CLOUD_DOC = 'garage_state_beta';
-const FIRESTORE_RULES = `rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-
-    // Private: riders, preferences and the v4/v5 garage copy
-    match /artifacts/{appId}/users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
-
-    // One record per vehicle, shared with members until their access ends
-    match /artifacts/{appId}/vehicles/{vid} {
-      function me() { return request.auth.uid; }
-      function isOwner() { return request.auth != null && resource.data.ownerUid == me(); }
-      function activeMember(d) {
-        return request.auth != null && (me() in d.members)
-          && (d.members[me()].until == null || d.members[me()].until > request.time);
-      }
-      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
-      function membersChanged() { return request.resource.data.members.diff(resource.data.members).affectedKeys(); }
-      function editorEdit() {
-        return activeMember(resource.data) && changed().hasOnly(['data', 'updatedAt'])
-          && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['odometer', 'components']);
-      }
-      function joining() {
-        let m = request.resource.data.members[me()];
-        let inv = get(/databases/$(database)/documents/artifacts/$(appId)/invites/$(m.invite)).data;
-        return request.auth != null && changed().hasOnly(['members', 'memberUids', 'updatedAt'])
-          && membersChanged().hasOnly([me()]) && inv.vehicleId == vid && inv.usedBy == null
-          && inv.expiresAt > request.time && m.role == inv.role && m.until == inv.until;
-      }
-      function leaving() {
-        return request.auth != null && changed().hasOnly(['members', 'memberUids', 'updatedAt'])
-          && membersChanged().hasOnly([me()]) && !(me() in request.resource.data.members);
-      }
-      allow get: if isOwner() || activeMember(resource.data);
-      allow list: if request.auth != null && resource.data.ownerUid == me();
-      allow create: if request.auth != null && request.resource.data.ownerUid == me();
-      allow update: if (isOwner() && request.resource.data.ownerUid == me()) || editorEdit() || joining() || leaving();
-      allow delete: if isOwner();
-
-      match /logs/{lid} {
-        function path() { return /databases/$(database)/documents/artifacts/$(appId)/vehicles/$(vid); }
-        // getAfter: the vehicle may be created or deleted in the same batch as its entries
-        function v() { return existsAfter(path()) ? getAfter(path()).data : get(path()).data; }
-        function owner() { return request.auth != null && v().ownerUid == request.auth.uid; }
-        function member() {
-          let d = v();
-          return request.auth != null && (request.auth.uid in d.members)
-            && (d.members[request.auth.uid].until == null || d.members[request.auth.uid].until > request.time);
-        }
-        allow read: if owner() || member();
-        allow create: if owner() || (member() && request.resource.data.byUid == request.auth.uid);
-        allow update: if owner() || (member() && resource.data.byUid == request.auth.uid && request.resource.data.byUid == request.auth.uid);
-        allow delete: if owner() || (member() && resource.data.byUid == request.auth.uid);
-      }
-    }
-
-    // "Shared with me" index
-    match /artifacts/{appId}/memberships/{mid} {
-      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || resource.data.ownerUid == request.auth.uid);
-      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid
-        && mid == request.auth.uid + '_' + request.resource.data.vehicleId;
-      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || resource.data.ownerUid == request.auth.uid);
-    }
-
-    // One-time invite links
-    match /artifacts/{appId}/invites/{code} {
-      allow get: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.usedBy == null
-        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/vehicles/$(request.resource.data.vehicleId)).data.ownerUid == request.auth.uid;
-      allow update: if request.auth != null && (resource.data.ownerUid == request.auth.uid
-        || (resource.data.usedBy == null && resource.data.expiresAt > request.time
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
-            && request.resource.data.usedBy == request.auth.uid));
-      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
-    }
-  }
-}`;
 
 const PRESETS = {
   speed400: { makeModel: 'Triumph Speed 400', category: 'bike', tank: 13.0, mileage: 29.5, power: '40 PS @ 8,000', torque: '37.5 Nm @ 6,500' },
@@ -547,7 +468,7 @@ function esc(v) {
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const todayISO = (addDays = 0) => { const d = new Date(Date.now() + addDays * 86400000); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const num = (v, d = 0) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
 const fmtInt = n => Math.round(n || 0).toLocaleString('en-IN');
 const fmtNum = (n, dp = 1) => (n || 0).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
@@ -787,7 +708,7 @@ function render(opts = {}) {
   renderNav();
   // FAB: one-tap fuel log on Home and History
   const fab = $('#fab');
-  fab.hidden = !!ui.detail || !(ui.tab === 'home' || ui.tab === 'history') || !v;
+  fab.hidden = !!ui.detail || !(ui.tab === 'home' || ui.tab === 'history') || !v || !canLog(v);
   fab.innerHTML = `${ic('fuel')}<span class="mc-fab-label">Log fuel</span>`;
   fab.setAttribute('aria-label', 'Log fuel');
   observeTitle();
@@ -881,6 +802,7 @@ function screenHome() {
       </div>
     </div>
 
+    ${!canLog(v) ? `<div class="mc-card" style="margin-top:16px"><div class="card-title">View only</div><p class="card-sub">${esc(v._ownerName)} shared this vehicle with you to view. You can see its history, mileage and costs.</p></div>` : `
     <h3 class="mc-section-label">Quick log</h3>
     <div class="mc-card ql-card">
       <form data-form="quick" autocomplete="off">
@@ -903,7 +825,7 @@ function screenHome() {
       ${actionRow('wrench', 'Service & parts', 'Workshop bill, resets maintenance', 'service')}
       ${actionRow('receipt', 'Bill or receipt', 'Any expense, photo optional', 'bill')}
       ${actionRow('map', 'Road trip', 'Distance, fuel and tolls', 'trip')}
-    </ul>
+    </ul>`}
 
     ${dueSection(v)}
 
@@ -983,7 +905,7 @@ function logRow(l) {
   if (l.byUid && isSharedVehicle(lv)) bits.push(l.byUid === meUid() ? 'by you' : `by ${esc(l.byName || 'member')}`);
   const isNew = ui.flashId === l.id;
   return `<li${isNew ? ' class="mc-new"' : ''}><div class="mc-sw"><span class="mc-swbg rep" aria-hidden="true">${ic('refresh')}Repeat</span><span class="mc-swbg del" aria-hidden="true">${ic('trash')}Delete</span>
-    <button class="mc-row" data-act="sheet" data-sheet="editLog" data-arg="${esc(l.id)}" data-swipe="${esc(l.id)}">
+    <button class="mc-row" data-act="sheet" data-sheet="editLog" data-arg="${esc(l.id)}" ${canLog(lv) ? `data-swipe="${esc(l.id)}"` : ''}>
       <span class="mc-row-lead ${l.type === 'fuel' ? '' : 'neutral'}">${ic(typeIcon(l.type))}</span>
       <span class="mc-row-main"><span class="mc-row-title">${esc(l.title || TYPE_LABEL[l.type] || 'Expense')}</span><span class="mc-row-sub">${bits.join(' · ')}</span></span>
       <span class="mc-row-trail">${money(l.amount)}<small>${TYPE_LABEL[l.type] || 'Other'}</small></span>
@@ -1112,14 +1034,14 @@ function screenGarage() {
 function screenVehicle(id) {
   const v = vehicles.find(x => x.id === id);
   if (!v) { ui.detail = null; return screenGarage(); }
-  const owner = canEditVehicle(v);
-  setAppBar(v.makeModel, { back: true, actions: owner ? `<button class="mc-iconbtn" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}" aria-label="Edit vehicle">${ic('edit')}</button>` : '' });
+  const owner = isOwnerV(v), editDetails = canEditVehicle(v);
+  setAppBar(v.makeModel, { back: true, actions: editDetails ? `<button class="mc-iconbtn" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}" aria-label="Edit vehicle">${ic('edit')}</button>` : '' });
   const st = vehicleStats(v);
   const spec = (label, val) => `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">${label}</span></span><span class="mc-row-trail">${val}</span></div></li>`;
   return `<h2 class="mc-largetitle">${esc(v.makeModel)}</h2>
     <div class="lt-sub">${esc(TYPE_CAT[v.category] || 'Vehicle')}${v.regNumber ? ' · ' + esc(v.regNumber) : ''}</div>
     ${v._role === 'editor' ? `<div class="mc-card" style="margin-bottom:12px"><div class="card-head"><div><div class="card-title">Shared by ${esc(v._ownerName)}</div><div class="card-sub">${esc(untilLabel(v._until))}</div></div><span class="mc-row-lead">${ic('users')}</span></div>
-      <p class="card-sub" style="margin-top:8px">You can log fuel, expenses and trips and mark maintenance done. Only ${esc(v._ownerName)} can change details and papers.</p></div>` : ''}
+      <p class="card-sub" style="margin-top:8px"><b>${esc(permLabel(v._perm))}.</b> ${v._perm === 'viewer' ? 'You can see the history, mileage and costs.' : v._perm === 'manager' ? `You can log, edit any entry and change details and papers. Only ${esc(v._ownerName)} can share or delete it.` : `You can log fuel, expenses and trips and mark maintenance done. Only ${esc(v._ownerName)} can change details and papers.`}</p></div>` : ''}
     ${v.id !== activeVehicleId ? `<div class="pad" style="margin-bottom:8px"><button class="mc-btn mc-btn-primary mc-btn-block" data-act="pickVehicle" data-id="${esc(v.id)}" data-home="1">Make this the active vehicle</button></div>` : ''}
     <h3 class="mc-section-label">Details</h3>
     <ul class="mc-list">
@@ -1131,14 +1053,14 @@ function screenVehicle(id) {
       ${v.torque ? spec('Torque', esc(v.torque)) : ''}
       ${spec('Total spent', money(st.spend))}
     </ul>
-    <h3 class="mc-section-label">Maintenance <button class="mc-btn mc-btn-text" data-act="sheet" data-sheet="component" data-arg="${esc(v.id)}|">Add item</button></h3>
+    <h3 class="mc-section-label">Maintenance ${canLog(v) ? `<button class="mc-btn mc-btn-text" data-act="sheet" data-sheet="component" data-arg="${esc(v.id)}|">Add item</button>` : ''}</h3>
     ${(v.components || []).length ? `<ul class="mc-list">${v.components.map(c => wearRow(v, c, wearStatus(v, c))).join('')}</ul>` : `<div class="mc-card"><p class="card-sub">No maintenance items. Add one to get reminders by distance or time.</p></div>`}
     <h3 class="mc-section-label">Papers</h3>
     <ul class="mc-list">${expiryRow('insurance', 'Insurance', expiryStatus(v.insuranceDate))}${expiryRow('puc', 'PUC certificate', expiryStatus(v.pucDate))}</ul>
     ${owner ? sharingSection(v) : ''}
     <div class="pad" style="margin-top:24px;display:flex;flex-direction:column;gap:8px">
-      ${owner ? `<button class="mc-btn mc-btn-block" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}">${ic('edit')}Edit details</button>
-      <button class="mc-btn mc-btn-text danger mc-btn-block" data-act="deleteVehicle" data-id="${esc(v.id)}">${ic('trash')}Delete vehicle</button>`
+      ${editDetails ? `<button class="mc-btn mc-btn-block" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}">${ic('edit')}Edit details</button>` : ''}
+      ${owner ? `<button class="mc-btn mc-btn-text danger mc-btn-block" data-act="deleteVehicle" data-id="${esc(v.id)}">${ic('trash')}Delete vehicle</button>`
       : `<button class="mc-btn mc-btn-text danger mc-btn-block" data-act="leaveVehicle" data-id="${esc(v.id)}">${ic('logout')}Leave this vehicle</button>`}
     </div>`;
 }
@@ -1149,7 +1071,7 @@ function sharingSection(v) {
       const ended = m.untilMs && m.untilMs < Date.now();
       return `<li><button class="mc-row" data-act="member" data-arg="${esc(v.id)}|${esc(u)}">
         <span class="mc-row-lead ${ended ? 'neutral' : ''}">${ic('user')}</span>
-        <span class="mc-row-main"><span class="mc-row-title">${esc(m.name || 'Member')}</span><span class="mc-row-sub">Can log · ${esc(untilLabel(m.untilMs))}</span></span>
+        <span class="mc-row-main"><span class="mc-row-title">${esc(m.name || 'Member')}</span><span class="mc-row-sub">${esc(permLabel(m.role))} · ${esc(untilLabel(m.untilMs))}</span></span>
         ${ended ? `<span class="mc-badge mc-badge-muted">${ic('clock')}Ended</span>` : ''}${ic('chev', 'mc-chev')}</button></li>`;
     }).join('')}</ul>` : `<div class="mc-card"><p class="card-sub">Let family or friends who ride this vehicle log fuel and expenses too. Everyone sees the same history.</p></div>`}
     <div class="pad" style="margin-top:12px"><button class="mc-btn mc-btn-block" data-act="share" data-id="${esc(v.id)}">${ic('users')}Share this vehicle</button></div>`;
@@ -1392,10 +1314,28 @@ function saveBar(formId, label = 'Save') {
   return `<button class="mc-btn" type="button" data-act="closeSheet">Cancel</button><button class="mc-btn mc-btn-primary" type="submit" form="${formId}">${label}</button>`;
 }
 
+// Permission + duration picker used by Share and by editing a member
+function accessPicker(perm, dur, dateVal) {
+  return `<span class="mc-label">What can they do?</span>
+    <input type="hidden" name="perm" value="${esc(perm)}">
+    <div class="mc-list" role="group" aria-label="Permission" style="margin:0 0 16px">
+      ${PERMS.map(([k, l, d]) => `<button type="button" class="mc-row" data-act="pickOpt" data-name="perm" data-val="${k}" aria-pressed="${k === perm}">
+        <span class="mc-row-main"><span class="mc-row-title" style="font-weight:500">${l}</span><span class="mc-row-sub" style="white-space:normal">${d}</span></span>
+        <span class="dur-check">${ic('check')}</span></button>`).join('')}
+    </div>
+    <span class="mc-label">For how long?</span>
+    <input type="hidden" name="dur" value="${esc(dur)}">
+    <div class="mc-list" role="group" aria-label="Duration" style="margin:0 0 16px">
+      ${SHARE_DURATIONS.map(([k, l]) => `<button type="button" class="mc-row" style="min-height:52px" data-act="pickOpt" data-name="dur" data-val="${k}" aria-pressed="${k === dur}"><span class="mc-row-main"><span class="mc-row-title" style="font-weight:500">${l}</span></span><span class="dur-check">${ic('check')}</span></button>`).join('')}
+    </div>
+    <div data-date-wrap ${dur === 'date' ? '' : 'hidden'}>${field('Access ends on', inputHTML('date', { type: 'date', value: dateVal, extra: `min="${todayISO()}"` }))}</div>`;
+}
+
 // ---------- Sheet definitions ----------
 const SHEETS = {
   fuel(pre) {
     const v = activeVehicle(); if (!v) return null;
+    if (!canLog(v)) { toast('You have view-only access to this vehicle.'); return null; }
     pre = typeof pre === 'object' && pre ? pre : {};
     return {
       title: 'Log fuel',
@@ -1415,6 +1355,7 @@ const SHEETS = {
   },
   service(pre) {
     const v = activeVehicle(); if (!v) return null;
+    if (!canLog(v)) { toast('You have view-only access to this vehicle.'); return null; }
     pre = typeof pre === 'object' && pre ? pre : {};
     return {
       title: 'Service & parts',
@@ -1431,6 +1372,7 @@ const SHEETS = {
   },
   bill(pre) {
     const v = activeVehicle(); if (!v) return null;
+    if (!canLog(v)) { toast('You have view-only access to this vehicle.'); return null; }
     pre = typeof pre === 'object' && pre ? pre : {};
     const pt = pre.type || 'other';
     return {
@@ -1458,6 +1400,7 @@ const SHEETS = {
   },
   trip() {
     const v = activeVehicle(); if (!v) return null;
+    if (!canLog(v)) { toast('You have view-only access to this vehicle.'); return null; }
     return {
       title: 'Road trip',
       body: `<form id="fTrip" data-form="trip" data-autosum="trip" novalidate>
@@ -1472,6 +1415,7 @@ const SHEETS = {
   },
   odo() {
     const v = activeVehicle(); if (!v) return null;
+    if (!canLog(v)) { toast('You have view-only access to this vehicle.'); return null; }
     return {
       title: 'Update odometer',
       body: `<form id="fOdo" data-form="odo" novalidate>
@@ -1508,8 +1452,8 @@ const SHEETS = {
             ${l.litres ? `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Litres</span></span><span class="mc-row-trail">${fmtNum(l.litres, 2)} L</span></div></li>` : ''}
             <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Added by</span></span><span class="mc-row-trail">${esc(l.byName || 'Someone')}</span></div></li>
           </ul>
-          <p class="mc-hint" style="margin:12px 0">Only ${esc(l.byName || 'the person who added it')} or the vehicle’s owner can change this entry.</p>
-          <button class="mc-btn mc-btn-block" data-act="repeatLog" data-id="${esc(l.id)}">${ic('refresh')}Log this again today</button>`
+          <p class="mc-hint" style="margin:12px 0">${canLog(vehicles.find(x => x.id === l.vehicleId)) ? `Only ${esc(l.byName || 'the person who added it')} or the vehicle’s owner can change this entry.` : 'You have view-only access to this vehicle.'}</p>
+          ${canLog(vehicles.find(x => x.id === l.vehicleId)) ? `<button class="mc-btn mc-btn-block" data-act="repeatLog" data-id="${esc(l.id)}">${ic('refresh')}Log this again today</button>` : ''}`
       };
     }
     return {
@@ -1567,6 +1511,12 @@ const SHEETS = {
     const v = vehicles.find(x => x.id === vid); if (!v) return null;
     const c = cid ? (v.components || []).find(x => x.id === cid) : null;
     const w = c ? wearStatus(v, c) : null;
+    if (!canLog(v)) {
+      if (!c) { toast('You have view-only access to this vehicle.'); return null; }
+      return { title: esc(c.name), form: false, body: `<div class="mc-card"><div class="card-sub">Since last done</div><div class="card-title num">${fmtInt(w.kmUsed)} km${w.dUsed !== null ? ` · ${w.dUsed} days` : ''}</div>
+        <span class="meter ${w.level === 'ok' ? '' : w.level}" style="display:block"><span style="width:${Math.max(3, w.pct)}%"></span></span>
+        <div class="card-sub" style="margin-top:8px">Every ${fmtInt(c.intervalKm)} km${c.intervalDays ? ` or ${c.intervalDays} days` : ''}</div></div>` };
+    }
     return {
       title: c ? esc(c.name) : 'New maintenance item',
       body: `${c ? `<div class="mc-card" style="margin-bottom:16px">
@@ -1631,8 +1581,7 @@ const SHEETS = {
         <form id="fAuth" data-form="auth" data-mode="${mode}" novalidate>
           ${field('Email', inputHTML('email', { type: 'email', mode: 'email', extra: 'autocomplete="email" autocapitalize="off" autofocus' }))}
           ${field('Password', inputHTML('password', { type: 'password', extra: `autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"` }), mode === 'signup' ? 'At least 6 characters.' : '')}
-        </form>
-        <button class="mc-btn mc-btn-text" style="padding:0" data-act="sheetSwap" data-sheet="firebase">${ic('key')}Advanced: Firebase settings</button>`,
+        </form>`,
       actions: saveBar('fAuth', mode === 'login' ? 'Sign in' : 'Create account')
     };
   },
@@ -1642,21 +1591,7 @@ const SHEETS = {
       body: `<ul class="mc-list">
           <li><div class="mc-row"><span class="mc-row-lead">${ic('cloud')}</span><span class="mc-row-main"><span class="mc-row-title">${esc(cloud.email)}</span>
           <span class="mc-row-sub">${cloud.status === 'synced' ? 'Synced' : cloud.status === 'error' ? 'Sync problem — check Firestore rules' : 'Syncing…'}</span></span></div></li></ul>
-        <button class="mc-btn mc-btn-block" style="margin-top:16px" data-act="signOut">${ic('logout')}Sign out</button>
-        <button class="mc-btn mc-btn-text mc-btn-block" style="margin-top:8px" data-act="sheetSwap" data-sheet="firebase">${ic('key')}Firebase settings & rules</button>`
-    };
-  },
-  firebase() {
-    const cfg = readJSON('motolog_custom_firebase_config', null) || FIREBASE_DEFAULT;
-    return {
-      title: 'Firebase settings',
-      body: `<form id="fFirebase" data-form="firebase" novalidate>
-        ${field('Config (JSON)', `<textarea class="mc-input" name="cfg" spellcheck="false" autocapitalize="off">${esc(JSON.stringify(cfg, null, 2))}</textarea>`, 'Shared with the live app on this device.')}
-        </form>
-        <span class="mc-label">Firestore security rules</span>
-        <pre class="mc-card" style="margin:0 0 8px;overflow-x:auto;font-family:var(--font-mono);font-size:12px;line-height:18px">${esc(FIRESTORE_RULES)}</pre>
-        <button class="mc-btn mc-btn-sm" data-act="copyRules">${ic('copy')}Copy rules</button>`,
-      actions: saveBar('fFirebase', 'Save & reconnect')
+        <button class="mc-btn mc-btn-block" style="margin-top:16px" data-act="signOut">${ic('logout')}Sign out</button>`
     };
   },
   rowActions(id) {
@@ -1675,15 +1610,10 @@ const SHEETS = {
     const v = vehicles.find(x => x.id === vid); if (!v) return null;
     return {
       title: `Share ${esc(v.makeModel)}`,
-      body: `<p class="lead">They’ll be able to log fuel, expenses and trips on this vehicle and mark maintenance done. Everything either of you adds shows up for both. Only you can change its details or papers.</p>
+      body: `<p class="lead">Everything either of you adds shows up for both. Only you can share this vehicle or delete it.</p>
         <form id="fShare" data-form="share" data-vid="${esc(v.id)}" novalidate>
-          <span class="mc-label">How long?</span>
-          <input type="hidden" name="dur" value="off">
-          <div class="mc-list" role="group" aria-label="Duration" style="margin:0 0 16px">
-            ${SHARE_DURATIONS.map(([k, l]) => `<button type="button" class="mc-row" style="min-height:52px" data-act="shareDur" data-val="${k}" aria-pressed="${k === 'off'}"><span class="mc-row-main"><span class="mc-row-title" style="font-weight:500">${l}</span></span><span class="dur-check">${ic('check')}</span></button>`).join('')}
-          </div>
-          <div id="shareDate" hidden>${field('Access ends on', inputHTML('date', { type: 'date', value: new Date(Date.now() + 14 * DAY).toISOString().slice(0, 10), extra: `min="${todayISO()}"` }))}</div>
-          <p class="mc-hint">You’ll get a link to send on WhatsApp or by message. It works once, within 7 days. You can remove access at any time.</p>
+          ${accessPicker('editor', 'off', todayISO(14))}
+          <p class="mc-hint">You’ll get a link to send on WhatsApp or by message. It works once, within 7 days. You can change or remove access at any time.</p>
         </form>`,
       actions: saveBar('fShare', 'Create invite link')
     };
@@ -1696,7 +1626,7 @@ const SHEETS = {
       body: `<div class="ice-card">
           <span class="mc-tick" style="width:40px;height:40px;margin:0 auto 8px">${ic('check')}</span>
           <div class="card-title">${esc(v?.makeModel || 'Vehicle')}</div>
-          <div class="card-sub">${esc(untilLabel(o.untilMs))}</div>
+          <div class="card-sub">${esc(permLabel(o.perm))} · ${esc(untilLabel(o.untilMs))}</div>
         </div>
         <span class="mc-label">Invite link</span>
         <div class="mc-card" style="margin:0 0 12px;word-break:break-all;font-family:var(--font-mono);font-size:13px;line-height:18px;user-select:all;-webkit-user-select:all">${esc(link)}</div>
@@ -1713,9 +1643,9 @@ const SHEETS = {
           <div class="mc-row-lead" style="margin:0 auto 8px;width:56px;height:56px;border-radius:999px">${ic('bike')}</div>
           <div class="card-sub">${esc(inv.ownerName || 'Someone')} wants to share</div>
           <div class="big">${esc(inv.vehicleName || 'a vehicle')}</div>
-          <div class="card-sub">${esc(untilLabel(inv.untilMs))}</div>
+          <div class="card-sub">${esc(permLabel(inv.role))} · ${esc(untilLabel(inv.untilMs))}</div>
         </div>
-        <p class="lead">You’ll be able to log fuel, expenses and trips on it and mark maintenance done. What you add is shared with ${esc(inv.ownerName || 'the owner')}. Your other vehicles stay private.</p>`,
+        <p class="lead">${inv.role === 'viewer' ? `You’ll be able to see its history, mileage and costs.` : inv.role === 'manager' ? `You’ll be able to log, edit any entry and update its details and papers.` : `You’ll be able to log fuel, expenses and trips on it and mark maintenance done.`} ${inv.role === 'viewer' ? '' : `What you add is shared with ${esc(inv.ownerName || 'the owner')}. `}Your other vehicles stay private.</p>`,
       actions: `<button class="mc-btn" data-act="declineJoin">Decline</button><button class="mc-btn mc-btn-primary" data-act="acceptJoin">Accept</button>`
     };
   },
@@ -1723,15 +1653,15 @@ const SHEETS = {
     const [vid, u] = String(arg).split('|');
     const v = vehicles.find(x => x.id === vid); const m = v?._members?.[u]; if (!m) return null;
     const ended = m.untilMs && m.untilMs < Date.now();
+    const cur = m.untilMs ? 'date' : 'off';
     return {
-      title: esc(m.name || 'Member'), form: false,
-      body: `<ul class="mc-list" style="margin-bottom:16px">
-          <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Can</span></span><span class="mc-row-trail">Log & mark maintenance</span></div></li>
-          <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Access</span></span><span class="mc-row-trail">${esc(untilLabel(m.untilMs))}</span></div></li>
-          <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Entries added</span></span><span class="mc-row-trail">${logs.filter(l => l.vehicleId === vid && l.byUid === u).length}</span></div></li>
-        </ul>
-        <button class="mc-btn mc-btn-text danger mc-btn-block" data-act="removeMember" data-arg="${esc(vid)}|${esc(u)}">${ic('x')}${ended ? 'Remove from list' : 'Remove access now'}</button>
-        <button class="mc-btn mc-btn-block" style="margin-top:8px" data-act="sheetSwap" data-sheet="share" data-arg="${esc(vid)}">${ic('refresh')}Send a new invite</button>`
+      title: esc(m.name || 'Member'),
+      body: `<p class="lead">${ended ? 'Access ended' : esc(untilLabel(m.untilMs))} · ${(n => `${n} entr${n === 1 ? 'y' : 'ies'} added`)(logs.filter(l => l.vehicleId === vid && l.byUid === u).length)}</p>
+        <form id="fMember" data-form="member" data-vid="${esc(vid)}" data-uid="${esc(u)}" novalidate>
+          ${accessPicker(m.role || 'editor', ended ? '1w' : cur, m.untilMs && !ended ? new Date(m.untilMs).toISOString().slice(0, 10) : todayISO(14))}
+        </form>
+        <button class="mc-btn mc-btn-text danger mc-btn-block" data-act="removeMember" data-arg="${esc(vid)}|${esc(u)}">${ic('x')}${ended ? 'Remove from list' : 'Remove access now'}</button>`,
+      actions: saveBar('fMember', 'Save changes')
     };
   },
   confirm(o) {
@@ -1790,6 +1720,7 @@ const FORMS = {
   quick(form) {
     const v = activeVehicle(); const text = form.elements.q.value.trim();
     if (!v || text.length < 2) { toast('Type something like “petrol 500 at 12450”.'); return; }
+    if (!canLog(v)) { toast('You have view-only access to this vehicle.'); return; }
     const r = parseQuickLog(text, v);
     if (!r.amount) { toast('Add an amount, e.g. “chain lube 300”.'); return; }
     if (r.odometer < (v.odometer || 0) - 50000) r.odometer = v.odometer;
@@ -1918,11 +1849,18 @@ const FORMS = {
   },
   share(form) {
     clearErrors(form);
-    const r = createInvite(form.dataset.vid, form.elements.dur.value, form.elements.date?.value);
+    const r = createInvite(form.dataset.vid, form.elements.dur.value, form.elements.date?.value, form.elements.perm.value);
     if (!r) { toast('Sign in to share.'); return; }
     if (r.error) { setError(form, 'date', r.error); return; }
     const top = stack[stack.length - 1]; if (top) top.dirty = false;
-    openSheet('invite', { code: r.code, untilMs: r.untilMs, vid: form.dataset.vid }, { replace: true });
+    openSheet('invite', { code: r.code, untilMs: r.untilMs, perm: r.perm, vid: form.dataset.vid }, { replace: true });
+  },
+  member(form) {
+    clearErrors(form);
+    const choice = form.elements.dur.value, untilMs = untilFrom(choice, form.elements.date?.value);
+    if (choice === 'date' && (!untilMs || untilMs < Date.now())) { setError(form, 'date', 'Pick a date in the future.'); return; }
+    updateMember(form.dataset.vid, form.dataset.uid, form.elements.perm.value, untilMs);
+    finishSave('Access updated');
   },
   firebase(form) {
     try {
@@ -1936,6 +1874,7 @@ const FORMS = {
 
 function repeatLog(id) {
   const l = logs.find(x => x.id === id); if (!l) return;
+  if (!canLog(vehicles.find(x => x.id === l.vehicleId))) { toast('You have view-only access to this vehicle.'); return; }
   if (l.vehicleId !== activeVehicleId && vehicles.some(v => v.id === l.vehicleId)) activeVehicleId = l.vehicleId;
   const top = stack[stack.length - 1];
   const replace = !!(top && top.type === 'sheet');
@@ -1990,7 +1929,8 @@ const ACTIONS = {
   deleteLog: el => { const id = el.dataset.id; closeTopSheet(true); setTimeout(() => deleteLogWithUndo(id), 280); },
   wearDone: el => {
     const [vid, cid] = el.dataset.arg.split('|'); const v = vehicles.find(x => x.id === vid); const c = v?.components.find(x => x.id === cid);
-    if (!c) return; const prev = { km: c.lastKm, d: c.lastDate };
+    if (!c) return; if (!canLog(v)) { toast('You have view-only access to this vehicle.'); return; }
+    const prev = { km: c.lastKm, d: c.lastDate };
     c.lastKm = v.odometer || 0; c.lastDate = todayISO();
     persist(); closeTopSheet(true); render();
     toast(`${c.name} marked done`, { tick: true, action: 'Undo', onAction: () => { c.lastKm = prev.km; c.lastDate = prev.d; persist(); render(); } });
@@ -2003,7 +1943,7 @@ const ACTIONS = {
   },
   deleteVehicle: el => {
     const v = vehicles.find(x => x.id === el.dataset.id); if (!v) return;
-    if (v._role === 'editor') { ACTIONS.leaveVehicle(el); return; }
+    if (!isOwnerV(v)) { ACTIONS.leaveVehicle(el); return; }
     if (profileVehicles().length <= 1) { toast('Keep at least one vehicle. Add another first.'); return; }
     const n = logs.filter(l => l.vehicleId === v.id).length;
     openSheet('confirm', { title: `Delete ${v.makeModel}?`, text: `This removes the vehicle and its ${n} log entr${n === 1 ? 'y' : 'ies'}. It can’t be undone.`, ok: 'Delete vehicle', danger: true,
@@ -2070,10 +2010,11 @@ const ACTIONS = {
     if (!cloud.user) { openSheet('signIn', 'login'); toast('Sign in to share vehicles with family and friends.'); return; }
     openSheet('share', v.id);
   },
-  shareDur: el => {
-    const form = el.closest('form'); form.elements.dur.value = el.dataset.val;
-    $$('[data-act="shareDur"]', form).forEach(b => b.setAttribute('aria-pressed', b === el));
-    $('#shareDate', form).hidden = el.dataset.val !== 'date';
+  pickOpt: el => {
+    const form = el.closest('form'); form.elements[el.dataset.name].value = el.dataset.val;
+    $$(`[data-act="pickOpt"][data-name="${el.dataset.name}"]`, form).forEach(b => b.setAttribute('aria-pressed', b === el));
+    if (el.dataset.name === 'dur') $('[data-date-wrap]', form).hidden = el.dataset.val !== 'date';
+    const e = stack[stack.length - 1]; if (e) e.dirty = true;
   },
   shareNative: async el => {
     const link = el.dataset.link, name = el.dataset.name;
@@ -2106,8 +2047,7 @@ const ACTIONS = {
     openSheet('confirm', { title: `Remove ${m?.name || 'this person'}?`, text: `They’ll lose access to ${v.makeModel} straight away. Entries they added stay.`, ok: 'Remove access', danger: true,
       onOk: () => { removeMember(vid, u); goBack(2); setTimeout(() => { render(); toast('Access removed', { tick: true }); }, 300); } });
   },
-  seeNew: el => { const v = vehicles.find(x => x.id === el.dataset.id); markSeen(v); switchTab('history'); },
-  copyRules: async () => { try { await navigator.clipboard.writeText(FIRESTORE_RULES); toast('Rules copied', { tick: true }); } catch (_) { toast('Couldn’t copy. Select the text instead.'); } }
+  seeNew: el => { const v = vehicles.find(x => x.id === el.dataset.id); markSeen(v); switchTab('history'); }
 };
 
 document.addEventListener('click', e => {
@@ -2602,7 +2542,7 @@ function upsertVehicle(id, d) {
   const prev = vehicles.find(x => x.id === id);
   const v = { ...(d.data || {}), id, profileId: role === 'owner' ? (d.profileId || activeProfileId) : '*shared',
     _role: role, _ownerUid: d.ownerUid, _ownerName: d.ownerName || 'Owner', _members: d.members || {},
-    _until: role === 'editor' ? tsMs(mine && mine.until) : null, _ended: false };
+    _until: role === 'editor' ? tsMs(mine && mine.until) : null, _perm: role === 'editor' ? ((mine && mine.role) || 'editor') : 'owner', _ended: false };
   if (role === 'editor' && (!mine || (v._until && v._until < Date.now()))) v._ended = true;
   if (!Array.isArray(v.components)) v.components = [];
   if (prev) Object.assign(prev, v, { _ended: v._ended }); else vehicles.push(v);
@@ -2611,7 +2551,11 @@ function upsertVehicle(id, d) {
   if (!v._ended && !listeners['lg:' + id]) watchLogs(id);
   if (v._ended) unlisten('lg:' + id);
 }
-function vehicleSyncKey(v) { return v._role === 'editor' ? { odometer: v.odometer, components: v.components } : { profileId: v.profileId, data: vehicleData(v) }; }
+function vehicleSyncKey(v) {
+  if (v._role !== 'editor') return { profileId: v.profileId, data: vehicleData(v) };
+  if (v._perm === 'manager') return { data: vehicleData(v) };
+  return { odometer: v.odometer, components: v.components };
+}
 function watchLogs(vid) {
   listen('lg:' + vid, fs().onSnapshot(logCol(vid), snap => {
     const incoming = snap.docs.map(d => ({ ...d.data(), id: d.id, vehicleId: vid }));
@@ -2669,7 +2613,8 @@ function pushToCloud() {
     if (synced.v[v.id] === k) return;
     synced.v[v.id] = k;
     if (v._role === 'owner') ops.push(['set', vehRef(v.id), { ownerUid: me, ownerName: name, profileId: v.profileId, data: vehicleData(v), updatedAt: Date.now() }, true]);
-    else ops.push(['update', vehRef(v.id), { 'data.odometer': v.odometer || 0, 'data.components': v.components || [], updatedAt: Date.now() }]);
+    else if (v._perm === 'manager') ops.push(['update', vehRef(v.id), { data: vehicleData(v), updatedAt: Date.now() }]);
+    else if (v._perm === 'editor') ops.push(['update', vehRef(v.id), { 'data.odometer': v.odometer || 0, 'data.components': v.components || [], updatedAt: Date.now() }]);
   });
   // removed vehicles (owner only)
   Object.keys(synced.v).forEach(vid => {
@@ -2684,6 +2629,7 @@ function pushToCloud() {
     const v = vehicles.find(x => x.id === l.vehicleId);
     if (!v || v._ended || !v._role || !synced.loaded[v.id]) return;
     live.add(l.id);
+    if (v._perm === 'viewer') return;
     if (!l.byUid) { l.byUid = me; l.byName = name; l.createdAt = l.createdAt || Date.now(); }
     const k = logKey(l);
     if (synced.l[l.id] === k) return;
@@ -2729,8 +2675,15 @@ function untilLabel(ms) {
   const left = Math.ceil((ms - Date.now()) / DAY);
   return left <= 2 ? `Until ${d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : `Until ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 }
-const canEditVehicle = v => !!v && (!v._role || v._role === 'owner');
-const canEditLog = l => { const v = vehicles.find(x => x.id === l.vehicleId); return canEditVehicle(v) || !l.byUid || l.byUid === meUid(); };
+// Permissions: owner > manager (full access) > editor (can log) > viewer (view only)
+const PERMS = [['viewer', 'View only', 'Sees the history and stats. Can’t add or change anything.'],
+  ['editor', 'Can log', 'Adds fuel, expenses and trips, marks maintenance done, edits their own entries.'],
+  ['manager', 'Full access', 'Also edits any entry, the vehicle’s details and papers.']];
+const permLabel = p => (PERMS.find(x => x[0] === p) || PERMS[1])[1];
+const isOwnerV = v => !!v && (!v._role || v._role === 'owner');
+const canEditVehicle = v => isOwnerV(v) || (!!v && v._perm === 'manager');
+const canLog = v => !!v && !v._ended && v._perm !== 'viewer';
+const canEditLog = l => { const v = vehicles.find(x => x.id === l.vehicleId); if (!v) return false; if (canEditVehicle(v)) return true; return canLog(v) && (!l.byUid || l.byUid === meUid()); };
 const isSharedVehicle = v => !!v && (v._role === 'editor' || Object.keys(v._members || {}).length > 0);
 
 function randomCode() {
@@ -2739,8 +2692,9 @@ function randomCode() {
 }
 function inviteLink(code) { return `${location.origin}${location.pathname}?join=${code}`; }
 
-function createInvite(vid, choice, dateStr) {
+function createInvite(vid, choice, dateStr, perm) {
   const v = vehicles.find(x => x.id === vid); if (!v || !cloud.user) return null;
+  perm = PERMS.some(p => p[0] === perm) ? perm : 'editor';
   const untilMs = untilFrom(choice, dateStr);
   if (choice === 'date' && (!untilMs || untilMs < Date.now())) return { error: 'Pick a date in the future.' };
   pushToCloud();                       // make sure the vehicle record exists first
@@ -2748,10 +2702,17 @@ function createInvite(vid, choice, dateStr) {
   const T = fs().Timestamp;
   runOps([['set', inviteRef(code), {
     vehicleId: vid, vehicleName: v.makeModel, ownerUid: meUid(), ownerName: activeProfile()?.name || cloud.email,
-    role: 'editor', until: untilMs ? T.fromMillis(untilMs) : null, untilMs, expiresAt: T.fromMillis(Date.now() + 7 * DAY),
+    role: perm, until: untilMs ? T.fromMillis(untilMs) : null, untilMs, expiresAt: T.fromMillis(Date.now() + 7 * DAY),
     usedBy: null, createdAt: Date.now()
   }]]);
-  return { code, untilMs };
+  return { code, untilMs, perm };
+}
+function updateMember(vid, uidv, perm, untilMs) {
+  const v = vehicles.find(x => x.id === vid); const m = v?._members?.[uidv]; if (!m) return;
+  const T = fs().Timestamp;
+  const nm = { ...m, role: perm, until: untilMs ? T.fromMillis(untilMs) : null, untilMs: untilMs || null };
+  runOps([['update', vehRef(vid), { [`members.${uidv}`]: nm, updatedAt: Date.now() }]]);
+  v._members[uidv] = nm;
 }
 
 function promptJoinSignIn() {

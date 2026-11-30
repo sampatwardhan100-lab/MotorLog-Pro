@@ -17,16 +17,19 @@ service cloud.firestore {
       }
       function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
       function membersChanged() { return request.resource.data.members.diff(resource.data.members).affectedKeys(); }
-      function editorEdit() {
+      function role() { return resource.data.members[me()].role; }
+      function memberEdit() {
         return activeMember(resource.data) && changed().hasOnly(['data', 'updatedAt'])
-          && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['odometer', 'components']);
+          && (role() == 'manager'
+            || (role() == 'editor' && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['odometer', 'components'])));
       }
       function joining() {
         let m = request.resource.data.members[me()];
         let inv = get(/databases/$(database)/documents/artifacts/$(appId)/invites/$(m.invite)).data;
         return request.auth != null && changed().hasOnly(['members', 'memberUids', 'updatedAt'])
           && membersChanged().hasOnly([me()]) && inv.vehicleId == vid && inv.usedBy == null
-          && inv.expiresAt > request.time && m.role == inv.role && m.until == inv.until;
+          && inv.expiresAt > request.time && m.role == inv.role && m.until == inv.until
+          && m.role in ['viewer', 'editor', 'manager'];
       }
       function leaving() {
         return request.auth != null && changed().hasOnly(['members', 'memberUids', 'updatedAt'])
@@ -35,7 +38,7 @@ service cloud.firestore {
       allow get: if isOwner() || activeMember(resource.data);
       allow list: if request.auth != null && resource.data.ownerUid == me();
       allow create: if request.auth != null && request.resource.data.ownerUid == me();
-      allow update: if (isOwner() && request.resource.data.ownerUid == me()) || editorEdit() || joining() || leaving();
+      allow update: if (isOwner() && request.resource.data.ownerUid == me()) || memberEdit() || joining() || leaving();
       allow delete: if isOwner();
 
       match /logs/{lid} {
@@ -48,10 +51,14 @@ service cloud.firestore {
           return request.auth != null && (request.auth.uid in d.members)
             && (d.members[request.auth.uid].until == null || d.members[request.auth.uid].until > request.time);
         }
+        function can(r) { return member() && v().members[request.auth.uid].role in r; }
+        function mine() { return resource.data.byUid == request.auth.uid; }
         allow read: if owner() || member();
-        allow create: if owner() || (member() && request.resource.data.byUid == request.auth.uid);
-        allow update: if owner() || (member() && resource.data.byUid == request.auth.uid && request.resource.data.byUid == request.auth.uid);
-        allow delete: if owner() || (member() && resource.data.byUid == request.auth.uid);
+        allow create: if owner() || can(['manager'])
+          || (can(['editor']) && request.resource.data.byUid == request.auth.uid);
+        allow update: if owner() || can(['manager'])
+          || (can(['editor']) && mine() && request.resource.data.byUid == request.auth.uid);
+        allow delete: if owner() || can(['manager']) || (can(['editor']) && mine());
       }
     }
 
