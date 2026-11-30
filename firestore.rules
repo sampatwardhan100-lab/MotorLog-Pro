@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Private: riders, preferences and the v4/v5 garage copy
+    match /artifacts/{appId}/users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // One record per vehicle, shared with members until their access ends
+    match /artifacts/{appId}/vehicles/{vid} {
+      function me() { return request.auth.uid; }
+      function isOwner() { return request.auth != null && resource.data.ownerUid == me(); }
+      function activeMember(d) {
+        return request.auth != null && (me() in d.members)
+          && (d.members[me()].until == null || d.members[me()].until > request.time);
+      }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function membersChanged() { return request.resource.data.members.diff(resource.data.members).affectedKeys(); }
+      function editorEdit() {
+        return activeMember(resource.data) && changed().hasOnly(['data', 'updatedAt'])
+          && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['odometer', 'components']);
+      }
+      function joining() {
+        let m = request.resource.data.members[me()];
+        let inv = get(/databases/$(database)/documents/artifacts/$(appId)/invites/$(m.invite)).data;
+        return request.auth != null && changed().hasOnly(['members', 'memberUids', 'updatedAt'])
+          && membersChanged().hasOnly([me()]) && inv.vehicleId == vid && inv.usedBy == null
+          && inv.expiresAt > request.time && m.role == inv.role && m.until == inv.until;
+      }
+      function leaving() {
+        return request.auth != null && changed().hasOnly(['members', 'memberUids', 'updatedAt'])
+          && membersChanged().hasOnly([me()]) && !(me() in request.resource.data.members);
+      }
+      allow get: if isOwner() || activeMember(resource.data);
+      allow list: if request.auth != null && resource.data.ownerUid == me();
+      allow create: if request.auth != null && request.resource.data.ownerUid == me();
+      allow update: if (isOwner() && request.resource.data.ownerUid == me()) || editorEdit() || joining() || leaving();
+      allow delete: if isOwner();
+
+      match /logs/{lid} {
+        function path() { return /databases/$(database)/documents/artifacts/$(appId)/vehicles/$(vid); }
+        // getAfter: the vehicle may be created or deleted in the same batch as its entries
+        function v() { return existsAfter(path()) ? getAfter(path()).data : get(path()).data; }
+        function owner() { return request.auth != null && v().ownerUid == request.auth.uid; }
+        function member() {
+          let d = v();
+          return request.auth != null && (request.auth.uid in d.members)
+            && (d.members[request.auth.uid].until == null || d.members[request.auth.uid].until > request.time);
+        }
+        allow read: if owner() || member();
+        allow create: if owner() || (member() && request.resource.data.byUid == request.auth.uid);
+        allow update: if owner() || (member() && resource.data.byUid == request.auth.uid && request.resource.data.byUid == request.auth.uid);
+        allow delete: if owner() || (member() && resource.data.byUid == request.auth.uid);
+      }
+    }
+
+    // "Shared with me" index
+    match /artifacts/{appId}/memberships/{mid} {
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || resource.data.ownerUid == request.auth.uid);
+      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && mid == request.auth.uid + '_' + request.resource.data.vehicleId;
+      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || resource.data.ownerUid == request.auth.uid);
+    }
+
+    // One-time invite links
+    match /artifacts/{appId}/invites/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.usedBy == null
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/vehicles/$(request.resource.data.vehicleId)).data.ownerUid == request.auth.uid;
+      allow update: if request.auth != null && (resource.data.ownerUid == request.auth.uid
+        || (resource.data.usedBy == null && resource.data.expiresAt > request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+            && request.resource.data.usedBy == request.auth.uid));
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+    }
+  }
+}

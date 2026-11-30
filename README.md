@@ -9,6 +9,11 @@ MotorLog Pro v4.9 is a lightweight, offline-first vehicle telemetry and expense 
 - Emergency card on Home, editable maintenance items, a working service-history PDF
 - Same data and sign-in as v4.9. The previous version stays available at `v4/`
 
+## Beta: vehicle sharing (5.1 beta)
+Test build at `beta/`. Share a vehicle with family or friends for a day, week, month, year, a chosen date, or until you turn it off. Everything either person logs shows up for both.
+- Needs the Firestore security rules in [`firestore.rules`](firestore.rules) published in the Firebase console
+- Each vehicle is now its own cloud record, with its entries inside it; the beta moves your beta garage across automatically the first time you sign in
+
 ## Beta channel
 Future test builds go to `beta/` → https://sampatwardhan100-lab.github.io/MotorLog-Pro/beta/
 - Home, History, Garage and Profile tabs; one-tap "Log fuel" button; forms in bottom sheets

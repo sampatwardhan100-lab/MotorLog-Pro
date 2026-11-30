@@ -215,6 +215,14 @@ li.mc-new::after { content:""; position:absolute; inset:0; background:var(--acce
 .ql-actions .mc-btn.done { background:var(--success); border-color:var(--success); color:var(--surface); }
 .ql-actions .mc-btn.done .mc-ico { animation:mc-tick-pop .4s var(--ease); }
 
+/* Sharing */
+.dur-check { color:var(--accent-ink); opacity:0; display:inline-flex; }
+[data-act="shareDur"][aria-pressed="true"] .dur-check { opacity:1; }
+[data-act="shareDur"][aria-pressed="true"] .mc-row-title { font-weight:600 !important; }
+.new-note { margin:0; width:100%; border-color:var(--accent); background:var(--accent-soft); color:var(--accent-ink); }
+.new-note .mc-row-sub { color:var(--accent-ink); opacity:.85; }
+.new-note .mc-row-lead { background:var(--surface); }
+
 /* Chart */
 .chart { width:100%; height:auto; max-height:220px; display:block; margin-top:var(--space-3); }
 .legend { display:flex; gap:var(--space-4); flex-wrap:wrap; margin-top:var(--space-2); font-size:13px; color:var(--ink-muted); }
@@ -370,7 +378,7 @@ body.offline .mc-banner.offline-only { display:flex; }
 // MotorLog Pro 5.0 beta — rebuilt on the Mobile Core design system
 // Data model is the same as v4.x; beta keeps its own storage and cloud copy.
 // ============================================================
-const APP_VERSION = '5.0 beta 2';
+const APP_VERSION = '5.1 beta 1';
 const NS = 'motolog_beta_';     // beta storage
 const LIVE = 'motolog_v3_';     // live app storage (read-only here)
 const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -387,8 +395,79 @@ const CLOUD_DOC = 'garage_state_beta';
 const FIRESTORE_RULES = `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Private: riders, preferences and the v4/v5 garage copy
     match /artifacts/{appId}/users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // One record per vehicle, shared with members until their access ends
+    match /artifacts/{appId}/vehicles/{vid} {
+      function me() { return request.auth.uid; }
+      function isOwner() { return request.auth != null && resource.data.ownerUid == me(); }
+      function activeMember(d) {
+        return request.auth != null && (me() in d.members)
+          && (d.members[me()].until == null || d.members[me()].until > request.time);
+      }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function membersChanged() { return request.resource.data.members.diff(resource.data.members).affectedKeys(); }
+      function editorEdit() {
+        return activeMember(resource.data) && changed().hasOnly(['data', 'updatedAt'])
+          && request.resource.data.data.diff(resource.data.data).affectedKeys().hasOnly(['odometer', 'components']);
+      }
+      function joining() {
+        let m = request.resource.data.members[me()];
+        let inv = get(/databases/$(database)/documents/artifacts/$(appId)/invites/$(m.invite)).data;
+        return request.auth != null && changed().hasOnly(['members', 'memberUids', 'updatedAt'])
+          && membersChanged().hasOnly([me()]) && inv.vehicleId == vid && inv.usedBy == null
+          && inv.expiresAt > request.time && m.role == inv.role && m.until == inv.until;
+      }
+      function leaving() {
+        return request.auth != null && changed().hasOnly(['members', 'memberUids', 'updatedAt'])
+          && membersChanged().hasOnly([me()]) && !(me() in request.resource.data.members);
+      }
+      allow get: if isOwner() || activeMember(resource.data);
+      allow list: if request.auth != null && resource.data.ownerUid == me();
+      allow create: if request.auth != null && request.resource.data.ownerUid == me();
+      allow update: if (isOwner() && request.resource.data.ownerUid == me()) || editorEdit() || joining() || leaving();
+      allow delete: if isOwner();
+
+      match /logs/{lid} {
+        function path() { return /databases/$(database)/documents/artifacts/$(appId)/vehicles/$(vid); }
+        // getAfter: the vehicle may be created or deleted in the same batch as its entries
+        function v() { return existsAfter(path()) ? getAfter(path()).data : get(path()).data; }
+        function owner() { return request.auth != null && v().ownerUid == request.auth.uid; }
+        function member() {
+          let d = v();
+          return request.auth != null && (request.auth.uid in d.members)
+            && (d.members[request.auth.uid].until == null || d.members[request.auth.uid].until > request.time);
+        }
+        allow read: if owner() || member();
+        allow create: if owner() || (member() && request.resource.data.byUid == request.auth.uid);
+        allow update: if owner() || (member() && resource.data.byUid == request.auth.uid && request.resource.data.byUid == request.auth.uid);
+        allow delete: if owner() || (member() && resource.data.byUid == request.auth.uid);
+      }
+    }
+
+    // "Shared with me" index
+    match /artifacts/{appId}/memberships/{mid} {
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || resource.data.ownerUid == request.auth.uid);
+      allow create, update: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && mid == request.auth.uid + '_' + request.resource.data.vehicleId;
+      allow delete: if request.auth != null && (resource.data.uid == request.auth.uid || resource.data.ownerUid == request.auth.uid);
+    }
+
+    // One-time invite links
+    match /artifacts/{appId}/invites/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.usedBy == null
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/vehicles/$(request.resource.data.vehicleId)).data.ownerUid == request.auth.uid;
+      allow update: if request.auth != null && (resource.data.ownerUid == request.auth.uid
+        || (resource.data.usedBy == null && resource.data.expiresAt > request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+            && request.resource.data.usedBy == request.auth.uid));
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
     }
   }
 }`;
@@ -547,6 +626,7 @@ function normalize() {
   if (!profiles.length) profiles = [newProfile()];
   if (!profiles.some(p => p.id === activeProfileId)) activeProfileId = profiles[0].id;
   vehicles.forEach(v => { if (!v.profileId) v.profileId = activeProfileId; if (!Array.isArray(v.components)) v.components = []; });
+  vehicles.forEach(v => { if (v._role === 'editor' && v._until && v._until < Date.now()) v._ended = true; });
   logs.forEach(l => { if (!l.profileId) l.profileId = activeProfileId; });
   const pv = profileVehicles();
   if (!pv.some(v => v.id === activeVehicleId)) activeVehicleId = pv[0]?.id || null;
@@ -563,7 +643,8 @@ function saveLocal() {
 function persist() { saveLocal(); pushToCloud(); }
 
 const activeProfile = () => profiles.find(p => p.id === activeProfileId) || profiles[0];
-const profileVehicles = () => vehicles.filter(v => v.profileId === activeProfileId);
+const profileVehicles = () => vehicles.filter(v => !v._ended && (v.profileId === activeProfileId || v.profileId === '*shared'));
+const garageVehicles = () => vehicles.filter(v => v.profileId === activeProfileId || v.profileId === '*shared');
 const activeVehicle = () => profileVehicles().find(v => v.id === activeVehicleId) || profileVehicles()[0] || null;
 const vehicleLogs = v => logs.filter(l => l.vehicleId === v.id).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.odometer || 0) - (a.odometer || 0));
 function getFuelRate() { const r = num(localStorage.getItem(key('fuel_rate')), 0) || num(localStorage.getItem('motolog_last_fuel_rate'), 0); return r > 0 ? r : 104.2; }
@@ -770,11 +851,12 @@ function screenHome() {
   return `
     <div id="vSwipe">
     <h2 class="mc-largetitle">${esc(v.makeModel)}</h2>
-    <div class="lt-sub">${esc(v.regNumber || TYPE_CAT[v.category] || 'Vehicle')} · ${esc(activeProfile()?.name || '')}</div>
+    <div class="lt-sub">${esc(v.regNumber || TYPE_CAT[v.category] || 'Vehicle')} · ${shareLine(v)}</div>
     ${profileVehicles().length > 1 ? `<div class="v-dots" aria-hidden="true">${profileVehicles().map(x => `<i class="${x.id === v.id ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     </div>
     ${vehicleChips()}
     ${banners()}
+    ${newNote(v)}
     <h3 class="mc-section-label">Overview</h3>
     <div class="stat-grid" data-vswipe>
       <button class="mc-stat" data-act="sheet" data-sheet="odo" aria-label="Odometer ${fmtInt(v.odometer)} km. Tap to update">
@@ -833,6 +915,19 @@ function screenHome() {
   `;
 }
 const TYPE_CAT = { bike: 'Motorcycle', scooter: 'Scooter', car: 'Car' };
+function shareLine(v) {
+  if (v._role === 'editor') return `Shared by ${esc(v._ownerName)}`;
+  const n = Object.keys(v._members || {}).length;
+  return n ? `${esc(activeProfile()?.name || '')} · shared with ${n}` : esc(activeProfile()?.name || '');
+}
+function newNote(v) {
+  const fresh = newFromOthers(v); if (!fresh.length) return '';
+  const names = [...new Set(fresh.map(l => l.byName || 'someone'))];
+  return `<div class="pad" style="margin-top:8px"><button class="mc-row mc-card new-note" data-act="seeNew" data-id="${esc(v.id)}">
+    <span class="mc-row-lead">${ic('users')}</span>
+    <span class="mc-row-main"><span class="mc-row-title">${fresh.length} new entr${fresh.length === 1 ? 'y' : 'ies'} from ${esc(names.join(' and '))}</span>
+    <span class="mc-row-sub">${esc(fresh[0].title || TYPE_LABEL[fresh[0].type])} · ${money(fresh[0].amount)}</span></span>${ic('chev', 'mc-chev')}</button></div>`;
+}
 
 function actionRow(icon, title, sub, sheet) {
   return `<li><button class="mc-row" data-act="sheet" data-sheet="${sheet}">
@@ -884,6 +979,8 @@ function logRow(l) {
   const bits = [fmtDate(l.date, { day: 'numeric', month: 'short' })];
   if (l.odometer) bits.push(`${fmtInt(l.odometer)} km`);
   if (l.litres) bits.push(`${fmtNum(l.litres, 2)} L${l.type === 'fuel' && l.isFull === false ? ' partial' : ''}`);
+  const lv = vehicles.find(x => x.id === l.vehicleId);
+  if (l.byUid && isSharedVehicle(lv)) bits.push(l.byUid === meUid() ? 'by you' : `by ${esc(l.byName || 'member')}`);
   const isNew = ui.flashId === l.id;
   return `<li${isNew ? ' class="mc-new"' : ''}><div class="mc-sw"><span class="mc-swbg rep" aria-hidden="true">${ic('refresh')}Repeat</span><span class="mc-swbg del" aria-hidden="true">${ic('trash')}Delete</span>
     <button class="mc-row" data-act="sheet" data-sheet="editLog" data-arg="${esc(l.id)}" data-swipe="${esc(l.id)}">
@@ -934,6 +1031,7 @@ function screenHistory() {
   setAppBar('History', { actions: `<button class="mc-iconbtn" data-act="sheet" data-sheet="dossier" aria-label="Print service history">${ic('printer')}</button>` });
   if (!v) return `<h2 class="mc-largetitle">History</h2>${emptyState('bike', 'No vehicle', 'Add a vehicle first.', 'data-act="sheet" data-sheet="vehicleAdd"', 'Add vehicle')}`;
   const { all, groups } = histModel(v);
+  markSeen(v);
   const tot = { fuel: 0, service: 0, trip: 0, other: 0 };
   all.forEach(l => { tot[tot[l.type] !== undefined ? l.type : 'other'] += l.amount || 0; });
   const grand = Object.values(tot).reduce((a, b) => a + b, 0);
@@ -991,15 +1089,20 @@ function historyList(groups, total) {
 // ---------- GARAGE ----------
 function screenGarage() {
   setAppBar('Garage', { actions: `<button class="mc-iconbtn" data-act="sheet" data-sheet="vehicleAdd" aria-label="Add vehicle">${ic('plus')}</button>` });
-  const pv = profileVehicles();
+  const pv = garageVehicles();
   return `<h2 class="mc-largetitle">Garage</h2>
     <div class="lt-sub">${pv.length} vehicle${pv.length === 1 ? '' : 's'} · ${esc(activeProfile()?.name || '')}</div>
     ${pv.length ? `<ul class="mc-list">${pv.map(v => {
       const items = dueItems(v); const urgent = items.filter(i => i.rank >= 2).length;
+      if (v._ended) return `<li><button class="mc-row" data-act="leaveVehicle" data-id="${esc(v.id)}">
+        <span class="mc-row-lead neutral">${ic(catIcon(v.category))}</span>
+        <span class="mc-row-main"><span class="mc-row-title">${esc(v.makeModel)}</span><span class="mc-row-sub">Shared by ${esc(v._ownerName)} · tap to remove</span></span>
+        <span class="mc-badge mc-badge-muted">${ic('clock')}Access ended</span></button></li>`;
+      const n = Object.keys(v._members || {}).length;
       return `<li><button class="mc-row" data-act="openVehicle" data-id="${esc(v.id)}">
-        <span class="mc-row-lead ${v.id === activeVehicleId ? '' : 'neutral'}">${ic(catIcon(v.category))}</span>
+        <span class="mc-row-lead ${v.id === activeVehicleId ? '' : 'neutral'}">${ic(v._role === 'editor' || n ? 'users' : catIcon(v.category))}</span>
         <span class="mc-row-main"><span class="mc-row-title">${esc(v.makeModel)}</span>
-        <span class="mc-row-sub">${esc(v.regNumber || TYPE_CAT[v.category] || '')} · ${fmtInt(v.odometer)} km${v.id === activeVehicleId ? ' · Active' : ''}</span></span>
+        <span class="mc-row-sub">${v._role === 'editor' ? `Shared by ${esc(v._ownerName)}` : n ? `Shared with ${n}` : esc(v.regNumber || TYPE_CAT[v.category] || '')} · ${fmtInt(v.odometer)} km${v.id === activeVehicleId ? ' · Active' : ''}</span></span>
         ${urgent ? `<span class="mc-badge mc-badge-warn">${ic('alert')}${urgent}</span>` : ''}
         ${ic('chev', 'mc-chev')}</button></li>`;
     }).join('')}</ul>` : `<div class="mc-card">${emptyState('bike', 'Your garage is empty', 'Pick a model or enter your own.', 'data-act="sheet" data-sheet="vehicleAdd"', 'Add vehicle')}</div>`}
@@ -1009,11 +1112,14 @@ function screenGarage() {
 function screenVehicle(id) {
   const v = vehicles.find(x => x.id === id);
   if (!v) { ui.detail = null; return screenGarage(); }
-  setAppBar(v.makeModel, { back: true, actions: `<button class="mc-iconbtn" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}" aria-label="Edit vehicle">${ic('edit')}</button>` });
+  const owner = canEditVehicle(v);
+  setAppBar(v.makeModel, { back: true, actions: owner ? `<button class="mc-iconbtn" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}" aria-label="Edit vehicle">${ic('edit')}</button>` : '' });
   const st = vehicleStats(v);
   const spec = (label, val) => `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">${label}</span></span><span class="mc-row-trail">${val}</span></div></li>`;
   return `<h2 class="mc-largetitle">${esc(v.makeModel)}</h2>
     <div class="lt-sub">${esc(TYPE_CAT[v.category] || 'Vehicle')}${v.regNumber ? ' · ' + esc(v.regNumber) : ''}</div>
+    ${v._role === 'editor' ? `<div class="mc-card" style="margin-bottom:12px"><div class="card-head"><div><div class="card-title">Shared by ${esc(v._ownerName)}</div><div class="card-sub">${esc(untilLabel(v._until))}</div></div><span class="mc-row-lead">${ic('users')}</span></div>
+      <p class="card-sub" style="margin-top:8px">You can log fuel, expenses and trips and mark maintenance done. Only ${esc(v._ownerName)} can change details and papers.</p></div>` : ''}
     ${v.id !== activeVehicleId ? `<div class="pad" style="margin-bottom:8px"><button class="mc-btn mc-btn-primary mc-btn-block" data-act="pickVehicle" data-id="${esc(v.id)}" data-home="1">Make this the active vehicle</button></div>` : ''}
     <h3 class="mc-section-label">Details</h3>
     <ul class="mc-list">
@@ -1029,10 +1135,24 @@ function screenVehicle(id) {
     ${(v.components || []).length ? `<ul class="mc-list">${v.components.map(c => wearRow(v, c, wearStatus(v, c))).join('')}</ul>` : `<div class="mc-card"><p class="card-sub">No maintenance items. Add one to get reminders by distance or time.</p></div>`}
     <h3 class="mc-section-label">Papers</h3>
     <ul class="mc-list">${expiryRow('insurance', 'Insurance', expiryStatus(v.insuranceDate))}${expiryRow('puc', 'PUC certificate', expiryStatus(v.pucDate))}</ul>
+    ${owner ? sharingSection(v) : ''}
     <div class="pad" style="margin-top:24px;display:flex;flex-direction:column;gap:8px">
-      <button class="mc-btn mc-btn-block" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}">${ic('edit')}Edit details</button>
-      <button class="mc-btn mc-btn-text danger mc-btn-block" data-act="deleteVehicle" data-id="${esc(v.id)}">${ic('trash')}Delete vehicle</button>
+      ${owner ? `<button class="mc-btn mc-btn-block" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}">${ic('edit')}Edit details</button>
+      <button class="mc-btn mc-btn-text danger mc-btn-block" data-act="deleteVehicle" data-id="${esc(v.id)}">${ic('trash')}Delete vehicle</button>`
+      : `<button class="mc-btn mc-btn-text danger mc-btn-block" data-act="leaveVehicle" data-id="${esc(v.id)}">${ic('logout')}Leave this vehicle</button>`}
     </div>`;
+}
+function sharingSection(v) {
+  const mem = Object.entries(v._members || {});
+  return `<h3 class="mc-section-label">Sharing</h3>
+    ${mem.length ? `<ul class="mc-list">${mem.map(([u, m]) => {
+      const ended = m.untilMs && m.untilMs < Date.now();
+      return `<li><button class="mc-row" data-act="member" data-arg="${esc(v.id)}|${esc(u)}">
+        <span class="mc-row-lead ${ended ? 'neutral' : ''}">${ic('user')}</span>
+        <span class="mc-row-main"><span class="mc-row-title">${esc(m.name || 'Member')}</span><span class="mc-row-sub">Can log · ${esc(untilLabel(m.untilMs))}</span></span>
+        ${ended ? `<span class="mc-badge mc-badge-muted">${ic('clock')}Ended</span>` : ''}${ic('chev', 'mc-chev')}</button></li>`;
+    }).join('')}</ul>` : `<div class="mc-card"><p class="card-sub">Let family or friends who ride this vehicle log fuel and expenses too. Everyone sees the same history.</p></div>`}
+    <div class="pad" style="margin-top:12px"><button class="mc-btn mc-btn-block" data-act="share" data-id="${esc(v.id)}">${ic('users')}Share this vehicle</button></div>`;
 }
 
 // ---------- PROFILE ----------
@@ -1362,6 +1482,7 @@ const SHEETS = {
   },
   docs() {
     const v = activeVehicle(); if (!v) return null;
+    if (!canEditVehicle(v)) { toast(`Only ${v._ownerName} can change the papers for this vehicle.`); return null; }
     return {
       title: 'Papers & expiry dates',
       body: `<form id="fDocs" data-form="docs" novalidate>
@@ -1377,6 +1498,20 @@ const SHEETS = {
   },
   editLog(id) {
     const l = logs.find(x => x.id === id); if (!l) return null;
+    if (!canEditLog(l)) {
+      return {
+        title: esc(l.title || TYPE_LABEL[l.type] || 'Entry'), form: false,
+        body: `<ul class="mc-list">
+            <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Amount</span></span><span class="mc-row-trail">${money(l.amount)}</span></div></li>
+            <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Date</span></span><span class="mc-row-trail">${fmtDate(l.date)}</span></div></li>
+            ${l.odometer ? `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Odometer</span></span><span class="mc-row-trail">${fmtInt(l.odometer)} km</span></div></li>` : ''}
+            ${l.litres ? `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Litres</span></span><span class="mc-row-trail">${fmtNum(l.litres, 2)} L</span></div></li>` : ''}
+            <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Added by</span></span><span class="mc-row-trail">${esc(l.byName || 'Someone')}</span></div></li>
+          </ul>
+          <p class="mc-hint" style="margin:12px 0">Only ${esc(l.byName || 'the person who added it')} or the vehicle’s owner can change this entry.</p>
+          <button class="mc-btn mc-btn-block" data-act="repeatLog" data-id="${esc(l.id)}">${ic('refresh')}Log this again today</button>`
+      };
+    }
     return {
       title: `Edit ${TYPE_LABEL[l.type] ? TYPE_LABEL[l.type].toLowerCase() : 'entry'}`,
       body: `<form id="fEditLog" data-form="editLog" data-id="${esc(l.id)}" novalidate>
@@ -1408,6 +1543,7 @@ const SHEETS = {
   },
   vehicleForm(arg) {
     const isNew = !arg || arg.startsWith('new');
+    if (!isNew && !canEditVehicle(vehicles.find(x => x.id === arg))) { toast('Only the owner can change vehicle details.'); return null; }
     const v = isNew ? { category: (arg || 'new:bike').split(':')[1] || 'bike', makeModel: '', odometer: '', tankCapacity: '', claimedMileage: '', power: '', torque: '', regNumber: '' } : vehicles.find(x => x.id === arg);
     if (!v) return null;
     return {
@@ -1535,6 +1671,69 @@ const SHEETS = {
         </ul>`
     };
   },
+  share(vid) {
+    const v = vehicles.find(x => x.id === vid); if (!v) return null;
+    return {
+      title: `Share ${esc(v.makeModel)}`,
+      body: `<p class="lead">They’ll be able to log fuel, expenses and trips on this vehicle and mark maintenance done. Everything either of you adds shows up for both. Only you can change its details or papers.</p>
+        <form id="fShare" data-form="share" data-vid="${esc(v.id)}" novalidate>
+          <span class="mc-label">How long?</span>
+          <input type="hidden" name="dur" value="off">
+          <div class="mc-list" role="group" aria-label="Duration" style="margin:0 0 16px">
+            ${SHARE_DURATIONS.map(([k, l]) => `<button type="button" class="mc-row" style="min-height:52px" data-act="shareDur" data-val="${k}" aria-pressed="${k === 'off'}"><span class="mc-row-main"><span class="mc-row-title" style="font-weight:500">${l}</span></span><span class="dur-check">${ic('check')}</span></button>`).join('')}
+          </div>
+          <div id="shareDate" hidden>${field('Access ends on', inputHTML('date', { type: 'date', value: new Date(Date.now() + 14 * DAY).toISOString().slice(0, 10), extra: `min="${todayISO()}"` }))}</div>
+          <p class="mc-hint">You’ll get a link to send on WhatsApp or by message. It works once, within 7 days. You can remove access at any time.</p>
+        </form>`,
+      actions: saveBar('fShare', 'Create invite link')
+    };
+  },
+  invite(o) {
+    const v = vehicles.find(x => x.id === o.vid);
+    const link = inviteLink(o.code);
+    return {
+      title: 'Invite ready', form: false,
+      body: `<div class="ice-card">
+          <span class="mc-tick" style="width:40px;height:40px;margin:0 auto 8px">${ic('check')}</span>
+          <div class="card-title">${esc(v?.makeModel || 'Vehicle')}</div>
+          <div class="card-sub">${esc(untilLabel(o.untilMs))}</div>
+        </div>
+        <span class="mc-label">Invite link</span>
+        <div class="mc-card" style="margin:0 0 12px;word-break:break-all;font-family:var(--font-mono);font-size:13px;line-height:18px;user-select:all;-webkit-user-select:all">${esc(link)}</div>
+        <button class="mc-btn mc-btn-primary mc-btn-block" data-act="shareNative" data-link="${esc(link)}" data-name="${esc(v?.makeModel || 'vehicle')}">${ic('send')}Send invite</button>
+        <button class="mc-btn mc-btn-block" style="margin-top:8px" data-act="copyInvite" data-link="${esc(link)}">${ic('copy')}Copy link</button>
+        <p class="mc-hint" style="margin-top:12px">${navigator.onLine ? 'The link works once, for 7 days. They need a MotorLog account to accept it.' : 'You’re offline. The link starts working once your phone reconnects.'}</p>`
+    };
+  },
+  join(o) {
+    const inv = o.inv;
+    return {
+      title: 'Shared vehicle', form: false,
+      body: `<div class="ice-card">
+          <div class="mc-row-lead" style="margin:0 auto 8px;width:56px;height:56px;border-radius:999px">${ic('bike')}</div>
+          <div class="card-sub">${esc(inv.ownerName || 'Someone')} wants to share</div>
+          <div class="big">${esc(inv.vehicleName || 'a vehicle')}</div>
+          <div class="card-sub">${esc(untilLabel(inv.untilMs))}</div>
+        </div>
+        <p class="lead">You’ll be able to log fuel, expenses and trips on it and mark maintenance done. What you add is shared with ${esc(inv.ownerName || 'the owner')}. Your other vehicles stay private.</p>`,
+      actions: `<button class="mc-btn" data-act="declineJoin">Decline</button><button class="mc-btn mc-btn-primary" data-act="acceptJoin">Accept</button>`
+    };
+  },
+  member(arg) {
+    const [vid, u] = String(arg).split('|');
+    const v = vehicles.find(x => x.id === vid); const m = v?._members?.[u]; if (!m) return null;
+    const ended = m.untilMs && m.untilMs < Date.now();
+    return {
+      title: esc(m.name || 'Member'), form: false,
+      body: `<ul class="mc-list" style="margin-bottom:16px">
+          <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Can</span></span><span class="mc-row-trail">Log & mark maintenance</span></div></li>
+          <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Access</span></span><span class="mc-row-trail">${esc(untilLabel(m.untilMs))}</span></div></li>
+          <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Entries added</span></span><span class="mc-row-trail">${logs.filter(l => l.vehicleId === vid && l.byUid === u).length}</span></div></li>
+        </ul>
+        <button class="mc-btn mc-btn-text danger mc-btn-block" data-act="removeMember" data-arg="${esc(vid)}|${esc(u)}">${ic('x')}${ended ? 'Remove from list' : 'Remove access now'}</button>
+        <button class="mc-btn mc-btn-block" style="margin-top:8px" data-act="sheetSwap" data-sheet="share" data-arg="${esc(vid)}">${ic('refresh')}Send a new invite</button>`
+    };
+  },
   confirm(o) {
     return {
       title: esc(o.title), form: false,
@@ -1571,7 +1770,8 @@ const SHEETS = {
 // ============================================================
 function addLog(entry) {
   const v = activeVehicle();
-  const log = { id: uid('l_'), profileId: activeProfileId, vehicleId: v.id, ...entry };
+  const log = { id: uid('l_'), profileId: activeProfileId, vehicleId: v.id, ...entry, _pending: true };
+  if (cloud.user) { log.byUid = cloud.user.uid; log.byName = activeProfile()?.name || cloud.email; log.createdAt = Date.now(); }
   logs.unshift(log);
   if (log.odometer > (v.odometer || 0)) v.odometer = log.odometer;
   ui.flashId = log.id;
@@ -1716,6 +1916,14 @@ const FORMS = {
       setError(form, 'password', msg);
     }
   },
+  share(form) {
+    clearErrors(form);
+    const r = createInvite(form.dataset.vid, form.elements.dur.value, form.elements.date?.value);
+    if (!r) { toast('Sign in to share.'); return; }
+    if (r.error) { setError(form, 'date', r.error); return; }
+    const top = stack[stack.length - 1]; if (top) top.dirty = false;
+    openSheet('invite', { code: r.code, untilMs: r.untilMs, vid: form.dataset.vid }, { replace: true });
+  },
   firebase(form) {
     try {
       const cfg = JSON.parse(form.elements.cfg.value);
@@ -1742,6 +1950,7 @@ function undoAdd(id) {
 function deleteLogWithUndo(id) {
   const idx = logs.findIndex(l => l.id === id); if (idx < 0) return;
   const removed = logs[idx];
+  if (!canEditLog(removed)) { toast(`Only ${removed.byName || 'the person who added it'} or the owner can delete this entry.`); render(); return; }
   logs.splice(idx, 1);
   persist(); render();
   toast('Entry deleted', { action: 'Undo', onAction: () => { if (!logs.some(l => l.id === removed.id)) logs.splice(Math.min(idx, logs.length), 0, removed); persist(); render(); toast('Restored', { tick: true }); } });
@@ -1794,10 +2003,12 @@ const ACTIONS = {
   },
   deleteVehicle: el => {
     const v = vehicles.find(x => x.id === el.dataset.id); if (!v) return;
+    if (v._role === 'editor') { ACTIONS.leaveVehicle(el); return; }
     if (profileVehicles().length <= 1) { toast('Keep at least one vehicle. Add another first.'); return; }
     const n = logs.filter(l => l.vehicleId === v.id).length;
     openSheet('confirm', { title: `Delete ${v.makeModel}?`, text: `This removes the vehicle and its ${n} log entr${n === 1 ? 'y' : 'ies'}. It can’t be undone.`, ok: 'Delete vehicle', danger: true,
       onOk: () => {
+        if (cloud.user && v._role === 'owner') deleteOwnedVehicleCloud(v);
         vehicles = vehicles.filter(x => x.id !== v.id); logs = logs.filter(l => l.vehicleId !== v.id);
         normalize(); persist(); stack.forEach(s => s.force = true); pendingTab = 'garage'; goBack(stack.length);
         toast('Vehicle deleted');
@@ -1831,8 +2042,10 @@ const ACTIONS = {
     const go = () => {
       const lv = readJSON(LIVE + 'vehicles', null);
       if (!lv) { toast('No MotorLog data found on this device.'); return; }
-      profiles = readJSON(LIVE + 'profiles', null) || [newProfile()];
-      vehicles = lv; logs = readJSON(LIVE + 'logs', []) || [];
+      const keepV = cloud.user ? vehicles.filter(v => v._role) : [];
+      const keepL = logs.filter(l => keepV.some(v => v.id === l.vehicleId));
+      profiles = mergeById(cloud.user ? profiles : [], readJSON(LIVE + 'profiles', null) || [newProfile()]);
+      vehicles = keepV.concat(lv); logs = keepL.concat(readJSON(LIVE + 'logs', []) || []);
       activeProfileId = localStorage.getItem(LIVE + 'active_prof') || profiles[0].id;
       activeVehicleId = localStorage.getItem(LIVE + 'active') || null;
       normalize(); ui.animate = true; persist();
@@ -1852,6 +2065,48 @@ const ACTIONS = {
     try { await cloud.mods.auth.signOut(cloud.auth); } catch (_) {}
     closeTopSheet(true); toast('Signed out. Data stays on this phone.');
   },
+  share: el => {
+    const v = vehicles.find(x => x.id === el.dataset.id); if (!v) return;
+    if (!cloud.user) { openSheet('signIn', 'login'); toast('Sign in to share vehicles with family and friends.'); return; }
+    openSheet('share', v.id);
+  },
+  shareDur: el => {
+    const form = el.closest('form'); form.elements.dur.value = el.dataset.val;
+    $$('[data-act="shareDur"]', form).forEach(b => b.setAttribute('aria-pressed', b === el));
+    $('#shareDate', form).hidden = el.dataset.val !== 'date';
+  },
+  shareNative: async el => {
+    const link = el.dataset.link, name = el.dataset.name;
+    const text = `I’ve shared my ${name} with you on MotorLog. Open this to add it to your garage:`;
+    if (navigator.share) { try { await navigator.share({ title: 'MotorLog', text, url: link }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    ACTIONS.copyInvite(el);
+  },
+  copyInvite: async el => { try { await navigator.clipboard.writeText(el.dataset.link); toast('Link copied', { tick: true }); } catch (_) { toast('Couldn’t copy. Press and hold the link to copy it.'); } },
+  acceptJoin: async el => {
+    const layer = el.closest('.layer'); const { code, inv } = layer._entry.arg;
+    el.disabled = true; el.innerHTML = '<span class="mc-spin"></span>';
+    try {
+      await acceptInvite(code, inv);
+      closeTopSheet(true); ui.animate = true; ui.tab = 'home';
+      setTimeout(() => { render(); toast(`${inv.vehicleName} added to your garage`, { tick: true }); }, 300);
+    } catch (e) {
+      el.disabled = false; el.textContent = 'Accept';
+      toast(e && e.code === 'permission-denied' ? 'The invite couldn’t be accepted. It may have expired or been used.' : 'Couldn’t accept. Check your connection and try again.');
+    }
+  },
+  declineJoin: () => { localStorage.removeItem(key('pendingJoin')); closeTopSheet(true); toast('Invite declined'); },
+  leaveVehicle: el => {
+    const v = vehicles.find(x => x.id === el.dataset.id); if (!v) return;
+    openSheet('confirm', { title: `Leave ${v.makeModel}?`, text: v._ended ? 'It will be removed from your garage.' : `It will be removed from your garage. Entries you added stay with ${v._ownerName}’s vehicle.`, ok: 'Leave', danger: true,
+      onOk: () => { leaveShared(v.id); stack.forEach(s => s.force = true); pendingTab = 'garage'; goBack(stack.length); toast('You left the shared vehicle'); } });
+  },
+  member: el => openSheet('member', el.dataset.arg),
+  removeMember: el => {
+    const [vid, u] = el.dataset.arg.split('|'); const v = vehicles.find(x => x.id === vid); const m = v?._members?.[u];
+    openSheet('confirm', { title: `Remove ${m?.name || 'this person'}?`, text: `They’ll lose access to ${v.makeModel} straight away. Entries they added stay.`, ok: 'Remove access', danger: true,
+      onOk: () => { removeMember(vid, u); goBack(2); setTimeout(() => { render(); toast('Access removed', { tick: true }); }, 300); } });
+  },
+  seeNew: el => { const v = vehicles.find(x => x.id === el.dataset.id); markSeen(v); switchTab('history'); },
   copyRules: async () => { try { await navigator.clipboard.writeText(FIRESTORE_RULES); toast('Rules copied', { tick: true }); } catch (_) { toast('Couldn’t copy. Select the text instead.'); } }
 };
 
@@ -2096,7 +2351,11 @@ function importBackup(file) {
       if (!Array.isArray(d.vehicles)) throw new Error();
       openSheet('confirm', { title: 'Restore this backup?', text: `It has ${d.vehicles.length} vehicles and ${(d.logs || []).length} entries, and replaces the beta garage on this device.`, ok: 'Restore',
         onOk: () => {
-          profiles = d.profiles || [newProfile()]; vehicles = d.vehicles; logs = d.logs || [];
+          const keepV = cloud.user ? vehicles.filter(v => v._role) : [];
+          const keepL = logs.filter(l => keepV.some(v => v.id === l.vehicleId));
+          const inV = d.vehicles.filter(x => !keepV.some(v => v.id === x.id)).map(x => { const c = { ...x }; Object.keys(c).forEach(k => k.startsWith('_') && delete c[k]); return c; });
+          profiles = mergeById(cloud.user ? profiles : [], d.profiles || [newProfile()]); vehicles = keepV.concat(inV);
+          logs = keepL.concat((d.logs || []).filter(l => inV.some(v => v.id === l.vehicleId)).map(l => ({ ...l, _pending: true })));
           activeProfileId = d.activeProfileId || profiles[0].id; activeVehicleId = d.activeVehicleId || null;
           normalize(); persist(); closeTopSheet(true); ui.animate = true; setTimeout(() => { render(); toast('Backup restored', { tick: true }); }, 300);
         } });
@@ -2141,8 +2400,20 @@ window.addEventListener('online', () => { updateOnline(); toast('Back online'); 
 window.addEventListener('offline', updateOnline);
 
 // ============================================================
-// CLOUD SYNC (Firebase, loaded on demand so the app works offline)
+// CLOUD (Firebase, loaded on demand so the app works offline)
+//
+// Firestore layout (v6):
+//   artifacts/{project}/users/{uid}/motolog_data/{CLOUD_DOC}  riders + preferences (private)
+//   artifacts/{project}/vehicles/{vehicleId}                   one record per vehicle:
+//        { ownerUid, ownerName, profileId, data:{…vehicle}, members:{uid:{role,name,until,untilMs}}, memberUids:[…] }
+//   artifacts/{project}/vehicles/{vehicleId}/logs/{logId}      every entry, with byUid / byName
+//   artifacts/{project}/memberships/{uid_vehicleId}            "this vehicle is shared with me" index
+//   artifacts/{project}/invites/{code}                         one-time invite links
 // ============================================================
+const SCHEMA = 6;
+const synced = { v: {}, l: {}, loaded: {} };        // last known cloud JSON per vehicle / log, for diffing
+const listeners = {};                    // key -> unsubscribe
+
 async function ensureFirebase() {
   if (cloud.mods) return;
   const base = 'https://www.gstatic.com/firebasejs/11.6.1/';
@@ -2151,67 +2422,418 @@ async function ensureFirebase() {
   cloud.mods = { app: appM, auth: authM, fs: fsM };
   cloud.fb = appM.initializeApp(cfg, 'motorlog-beta');
   cloud.auth = authM.getAuth(cloud.fb);
-  cloud.db = fsM.getFirestore(cloud.fb);
+  try { cloud.db = fsM.initializeFirestore(cloud.fb, { localCache: fsM.persistentLocalCache({ tabManager: fsM.persistentMultipleTabManager() }) }); }
+  catch (_) { cloud.db = fsM.getFirestore(cloud.fb); }
   cloud.projectId = cfg.projectId || 'motorlog-garage-v3';
   authM.onAuthStateChanged(cloud.auth, user => {
     if (user && !user.isAnonymous) {
+      const changedUser = cloud.user && cloud.user.uid !== user.uid;
       cloud.user = user; cloud.email = user.email || 'Signed in';
+      if (changedUser) dropSharedLocal();
       setCloud('syncing'); attachCloud(user.uid);
     } else {
+      const was = !!cloud.user;
       cloud.user = null; cloud.email = ''; cloud.initialDone = false;
-      if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+      detachAll();
+      if (was) { dropSharedLocal(); render(); }
       setCloud('local');
+      if (localStorage.getItem(key('pendingJoin')) && !stack.length) promptJoinSignIn();
     }
   });
 }
-function setCloud(status) {
-  cloud.status = status;
-  softRender();
-}
-function cloudRef(uidv) { return cloud.mods.fs.doc(cloud.db, 'artifacts', cloud.projectId, 'users', uidv, 'motolog_data', CLOUD_DOC); }
+function setCloud(status) { cloud.status = status; softRender(); }
+const meUid = () => cloud.user?.uid || null;
+const fs = () => cloud.mods.fs;
+const P = () => ['artifacts', cloud.projectId];
+const vehRef = vid => fs().doc(cloud.db, ...P(), 'vehicles', vid);
+const vehCol = () => fs().collection(cloud.db, ...P(), 'vehicles');
+const logCol = vid => fs().collection(cloud.db, ...P(), 'vehicles', vid, 'logs');
+const logRef = (vid, lid) => fs().doc(cloud.db, ...P(), 'vehicles', vid, 'logs', lid);
+const memCol = () => fs().collection(cloud.db, ...P(), 'memberships');
+const memRef = (uidv, vid) => fs().doc(cloud.db, ...P(), 'memberships', `${uidv}_${vid}`);
+const inviteRef = code => fs().doc(cloud.db, ...P(), 'invites', code);
+const privRef = uidv => fs().doc(cloud.db, ...P(), 'users', uidv, 'motolog_data', CLOUD_DOC);
 function mergeById(a, b) { const m = new Map(); (a || []).forEach(x => x && m.set(x.id, x)); (b || []).forEach(x => x && m.set(x.id, x)); return [...m.values()]; }
-function attachCloud(uidv) {
-  if (cloud.unsub) cloud.unsub();
-  cloud.initialDone = false;
-  cloud.unsub = cloud.mods.fs.onSnapshot(cloudRef(uidv), snap => {
-    if (snap.metadata.hasPendingWrites) return;
-    if (!snap.exists()) { cloud.initialDone = true; pushToCloud(); setCloud('synced'); return; }
-    const d = snap.data(); if (!Array.isArray(d.vehicles)) return;
-    if (!cloud.initialDone) {
-      profiles = mergeById(profiles, d.profiles); vehicles = mergeById(vehicles, d.vehicles); logs = mergeById(logs, d.logs);
-      if (d.activeProfileId) activeProfileId = d.activeProfileId;
-      if (d.activeVehicleId) activeVehicleId = d.activeVehicleId;
-      cloud.initialDone = true; normalize(); saveLocal(); pushToCloud();
-    } else {
-      profiles = d.profiles || profiles; vehicles = d.vehicles; logs = d.logs || []; normalize(); saveLocal();
-    }
-    setCloud('synced');
-  }, err => { console.warn('Sync error', err); setCloud('error'); });
+const tsMs = t => t == null ? null : typeof t === 'number' ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : null;
+
+function listen(k, unsub) { if (listeners[k]) listeners[k](); listeners[k] = unsub; }
+function unlisten(k) { if (listeners[k]) { listeners[k](); delete listeners[k]; } }
+function detachAll() { Object.keys(listeners).forEach(unlisten); synced.v = {}; synced.l = {}; synced.loaded = {}; }
+function dropSharedLocal() {
+  const gone = vehicles.filter(v => v._role === 'editor').map(v => v.id);
+  vehicles = vehicles.filter(v => v._role !== 'editor');
+  logs = logs.filter(l => !gone.includes(l.vehicleId));
+  normalize(); saveLocal();
 }
-let pushTimer = null;
+
+// ---------- What goes into each cloud record ----------
+function vehicleData(v) {
+  const d = {};
+  Object.keys(v).forEach(k => { if (k !== 'id' && k !== 'profileId' && !k.startsWith('_')) d[k] = v[k]; });
+  return d;
+}
+function logData(l) {
+  const d = {};
+  Object.keys(l).forEach(k => { if (k !== 'id' && !k.startsWith('_')) d[k] = l[k]; });
+  return d;
+}
+const J = o => JSON.stringify(o);
+
+// ---------- Connect ----------
+function attachCloud(uidv) {
+  detachAll();
+  cloud.initialDone = false;
+  listen('priv', fs().onSnapshot(privRef(uidv), snap => onPrivate(snap), err => cloudError(err)));
+}
+function cloudError(err) {
+  console.warn('Sync error', err);
+  setCloud('error');
+}
+
+function onPrivate(snap) {
+  const d = snap.exists() ? snap.data() : null;
+  if (!cloud.initialDone) {
+    cloud.initialDone = true;
+    migrateIfNeeded(d);
+    startCollections();
+    handlePendingJoin();
+    return;
+  }
+  if (d && Array.isArray(d.profiles) && !snap.metadata.hasPendingWrites) {
+    profiles = d.profiles; normalize(); saveLocal(); softRender();
+  }
+}
+
+// One-time move from the old single-document garage (and this device) into per-vehicle records.
+function migrateIfNeeded(d) {
+  const me = meUid();
+  const autoId = id => /^[A-Za-z0-9]{20}$/.test(id);
+  const cloudV = (d && d.schema !== SCHEMA && Array.isArray(d.vehicles)) ? d.vehicles : [];
+  const cloudL = (d && d.schema !== SCHEMA && Array.isArray(d.logs)) ? d.logs : [];
+  if (d && Array.isArray(d.profiles)) profiles = mergeById(profiles, d.profiles);
+  if (d && d.schema !== SCHEMA) {
+    if (d.activeProfileId) activeProfileId = d.activeProfileId;
+    if (d.activeVehicleId) activeVehicleId = d.activeVehicleId;
+  }
+  // This device's own vehicles that the cloud doesn't have yet (skip the untouched sample garage)
+  // The untouched sample garage is uploaded only for a brand-new account; otherwise the cloud garage wins.
+  const sample = isSampleGarage() && !!(d && d.schema === SCHEMA);
+  const localOwn = vehicles.filter(v => !v._role && !autoId(v.id) && !(sample && ['speed400', 'himalayan450'].some(k => v.makeModel === PRESETS[k].makeModel)));
+  const toMove = mergeById(localOwn, cloudV).filter(v => !autoId(v.id));
+  const moveLogs = mergeById(logs.filter(l => toMove.some(v => v.id === l.vehicleId)), cloudL.filter(l => toMove.some(v => v.id === l.vehicleId)));
+  const ops = [];
+  const idMap = {};
+  toMove.forEach(v => {
+    const nid = fs().doc(vehCol()).id; idMap[v.id] = nid;
+    const nv = { ...v, id: nid, profileId: v.profileId || activeProfileId };
+    ops.push(['set', vehRef(nid), { ownerUid: me, ownerName: activeProfile()?.name || cloud.email, profileId: nv.profileId, data: vehicleData(nv), members: {}, memberUids: [], createdAt: Date.now(), updatedAt: Date.now() }]);
+  });
+  moveLogs.forEach(l => {
+    const vid = idMap[l.vehicleId]; if (!vid) return;
+    ops.push(['set', logRef(vid, l.id), { ...logData({ ...l, vehicleId: vid }), byUid: l.byUid || me, byName: l.byName || activeProfile()?.name || '', createdAt: l.createdAt || Date.now() }]);
+  });
+  if (Object.keys(idMap).length) {
+    vehicles = vehicles.filter(v => !idMap[v.id] && !(sample && !v._role && !autoId(v.id)));
+    logs = logs.filter(l => !idMap[l.vehicleId]);
+    if (idMap[activeVehicleId]) activeVehicleId = idMap[activeVehicleId];
+  } else if (sample) {
+    // Nothing to move: drop the sample vehicles so the cloud garage shows instead
+    vehicles = vehicles.filter(v => v._role || autoId(v.id));
+  }
+  if (!d || d.schema !== SCHEMA || ops.length) {
+    ops.push(['set', privRef(me), { schema: SCHEMA, profiles, activeProfileId, activeVehicleId, migratedAt: Date.now(), appVersion: APP_VERSION }]);
+  }
+  runOps(ops);
+  normalize(); saveLocal();
+}
+function isSampleGarage() {
+  return logs.length === 0 && vehicles.filter(v => !v._role).length <= 2 && vehicles.every(v => v._role || ['Triumph Speed 400', 'RE Himalayan 450'].includes(v.makeModel));
+}
+// Batched writes, 100 at a time. Not awaited: Firestore applies them to the offline cache at once.
+function runOps(ops) {
+  for (let i = 0; i < ops.length; i += 100) {
+    const b = fs().writeBatch(cloud.db);
+    ops.slice(i, i + 100).forEach(([op, ref, data]) => op === 'set' ? b.set(ref, data) : op === 'update' ? b.update(ref, data) : b.delete(ref));
+    b.commit().catch(err => { console.warn('Write failed', err); setCloud('error'); toast(err && err.code === 'permission-denied' ? 'The cloud refused a change. Check the Firestore rules.' : 'Couldn’t save to the cloud. Will retry.'); });
+  }
+}
+
+// ---------- Live listeners ----------
+function startCollections() {
+  const me = meUid();
+  listen('own', fs().onSnapshot(fs().query(vehCol(), fs().where('ownerUid', '==', me)), snap => {
+    const ids = new Set();
+    snap.docs.forEach(d => { ids.add(d.id); upsertVehicle(d.id, d.data()); });
+    vehicles.filter(v => v._role === 'owner' && !ids.has(v.id)).forEach(v => removeVehicleLocal(v.id));
+    afterCloudChange();
+  }, cloudError));
+  listen('mem', fs().onSnapshot(fs().query(memCol(), fs().where('uid', '==', me)), snap => {
+    const vids = new Set(snap.docs.map(d => d.data().vehicleId));
+    vids.forEach(vid => { const v = vehicles.find(x => x.id === vid); if (!listeners['sv:' + vid] && !(v && v._ended && (retries[vid] || 0) >= RETRY.length)) watchShared(vid); });
+    vehicles.filter(v => v._role === 'editor' && !vids.has(v.id)).forEach(v => { unlisten('sv:' + v.id); removeVehicleLocal(v.id); });
+    afterCloudChange();
+  }, cloudError));
+}
+// Access can be refused for a moment right after joining (the server hasn't seen the join yet),
+// so retry a few times before treating it as ended.
+const RETRY = [800, 2500, 6000];
+const retries = {};
+function retryOrEnd(vid) {
+  const n = retries[vid] || 0;
+  unlisten('sv:' + vid); unlisten('lg:' + vid);
+  if (n < RETRY.length) { retries[vid] = n + 1; setTimeout(() => { if (cloud.user) watchShared(vid); }, RETRY[n]); }
+  else markEnded(vid);
+}
+function watchShared(vid) {
+  listen('sv:' + vid, fs().onSnapshot(vehRef(vid), s => {
+    if (!s.exists()) {
+      if ((retries[vid] || 0) < RETRY.length && !synced.v[vid]) { retryOrEnd(vid); return; }
+      removeVehicleLocal(vid); runOps([['delete', memRef(meUid(), vid)]]); afterCloudChange(); toast('A shared vehicle was removed by its owner.'); return;
+    }
+    const d = s.data(); if (!d || !d.data) return;          // partial record: wait for the full one
+    retries[vid] = 0;
+    upsertVehicle(vid, d); afterCloudChange();
+  }, () => retryOrEnd(vid)));
+}
+function upsertVehicle(id, d) {
+  const me = meUid();
+  const role = d.ownerUid === me ? 'owner' : 'editor';
+  const mine = d.members && d.members[me];
+  const prev = vehicles.find(x => x.id === id);
+  const v = { ...(d.data || {}), id, profileId: role === 'owner' ? (d.profileId || activeProfileId) : '*shared',
+    _role: role, _ownerUid: d.ownerUid, _ownerName: d.ownerName || 'Owner', _members: d.members || {},
+    _until: role === 'editor' ? tsMs(mine && mine.until) : null, _ended: false };
+  if (role === 'editor' && (!mine || (v._until && v._until < Date.now()))) v._ended = true;
+  if (!Array.isArray(v.components)) v.components = [];
+  if (prev) Object.assign(prev, v, { _ended: v._ended }); else vehicles.push(v);
+  Object.keys(prev || {}).forEach(k => { if (!(k in v) && !k.startsWith('_')) delete prev[k]; });
+  synced.v[id] = J(vehicleSyncKey(prev || v));
+  if (!v._ended && !listeners['lg:' + id]) watchLogs(id);
+  if (v._ended) unlisten('lg:' + id);
+}
+function vehicleSyncKey(v) { return v._role === 'editor' ? { odometer: v.odometer, components: v.components } : { profileId: v.profileId, data: vehicleData(v) }; }
+function watchLogs(vid) {
+  listen('lg:' + vid, fs().onSnapshot(logCol(vid), snap => {
+    const incoming = snap.docs.map(d => ({ ...d.data(), id: d.id, vehicleId: vid }));
+    const pending = logs.filter(l => l.vehicleId === vid && !synced.l[l.id] && !incoming.some(x => x.id === l.id) && l._pending);
+    logs = logs.filter(l => l.vehicleId !== vid).concat(incoming, pending);
+    Object.keys(synced.l).forEach(lid => { if (synced.l[lid].startsWith(`{"__v":"${vid}"`) && !incoming.some(x => x.id === lid)) delete synced.l[lid]; });
+    incoming.forEach(l => { synced.l[l.id] = logKey(l); });
+    const firstLoad = !synced.loaded[vid];
+    synced.loaded[vid] = true;
+    afterCloudChange();
+    if (firstLoad && pending.length) setTimeout(pushToCloud, 0);
+  }, () => { const v = vehicles.find(x => x.id === vid); if (v && v._role === 'editor') retryOrEnd(vid); }));
+}
+const logKey = l => `{"__v":"${l.vehicleId}",` + J(logData(l)).slice(1);
+function markEnded(vid) {
+  const v = vehicles.find(x => x.id === vid); if (!v) return;
+  if (v._role !== 'editor') return;
+  v._ended = true; unlisten('lg:' + vid); unlisten('sv:' + vid);
+  logs = logs.filter(l => l.vehicleId !== vid);
+  afterCloudChange();
+}
+function removeVehicleLocal(vid) {
+  unlisten('lg:' + vid); delete synced.loaded[vid];
+  vehicles = vehicles.filter(v => v.id !== vid);
+  logs = logs.filter(l => l.vehicleId !== vid);
+  delete synced.v[vid];
+}
+let cloudRenderTimer = null;
+function afterCloudChange() {
+  normalize(); saveLocal();
+  if (cloud.status !== 'synced') cloud.status = 'synced';
+  clearTimeout(cloudRenderTimer);
+  cloudRenderTimer = setTimeout(softRender, 60);
+}
+
+// ---------- Push local changes (diff against what the cloud last had) ----------
 function pushToCloud() {
   if (!cloud.user || !cloud.initialDone) return;
-  clearTimeout(pushTimer);
-  pushTimer = setTimeout(async () => {
-    try {
-      await cloud.mods.fs.setDoc(cloudRef(cloud.user.uid), { profiles, vehicles, logs, activeProfileId, activeVehicleId, updatedAt: new Date().toISOString(), appVersion: APP_VERSION }, { merge: true });
-      if (cloud.status !== 'synced') setCloud('synced');
-    } catch (e) { setCloud('error'); }
-  }, 400);
+  const me = meUid(), name = activeProfile()?.name || cloud.email;
+  const ops = [];
+  vehicles.forEach(v => {
+    if (v._ended) return;
+    if (!v._role && /^[A-Za-z0-9]{20}$/.test(v.id)) return;   // cloud vehicle not loaded yet
+    if (!v._role) {                                   // new vehicle created on this device
+      const nid = /^[A-Za-z0-9]{20}$/.test(v.id) ? v.id : fs().doc(vehCol()).id;
+      if (nid !== v.id) { logs.forEach(l => { if (l.vehicleId === v.id) l.vehicleId = nid; }); if (activeVehicleId === v.id) activeVehicleId = nid; v.id = nid; }
+      v._role = 'owner'; v._ownerUid = me; v._ownerName = name; v._members = {};
+      ops.push(['set', vehRef(v.id), { ownerUid: me, ownerName: name, profileId: v.profileId, data: vehicleData(v), members: {}, memberUids: [], createdAt: Date.now(), updatedAt: Date.now() }]);
+      synced.v[v.id] = J(vehicleSyncKey(v));
+      watchLogs(v.id);
+      return;
+    }
+    if (synced.v[v.id] === undefined) return;          // not loaded from the cloud yet
+    const k = J(vehicleSyncKey(v));
+    if (synced.v[v.id] === k) return;
+    synced.v[v.id] = k;
+    if (v._role === 'owner') ops.push(['set', vehRef(v.id), { ownerUid: me, ownerName: name, profileId: v.profileId, data: vehicleData(v), updatedAt: Date.now() }, true]);
+    else ops.push(['update', vehRef(v.id), { 'data.odometer': v.odometer || 0, 'data.components': v.components || [], updatedAt: Date.now() }]);
+  });
+  // removed vehicles (owner only)
+  Object.keys(synced.v).forEach(vid => {
+    if (vehicles.some(v => v.id === vid)) return;
+    delete synced.v[vid];
+    Object.keys(synced.l).filter(lid => synced.l[lid].startsWith(`{"__v":"${vid}"`)).forEach(lid => { ops.push(['delete', logRef(vid, lid)]); delete synced.l[lid]; });
+    ops.push(['delete', vehRef(vid)]);
+  });
+  // logs
+  const live = new Set();
+  logs.forEach(l => {
+    const v = vehicles.find(x => x.id === l.vehicleId);
+    if (!v || v._ended || !v._role || !synced.loaded[v.id]) return;
+    live.add(l.id);
+    if (!l.byUid) { l.byUid = me; l.byName = name; l.createdAt = l.createdAt || Date.now(); }
+    const k = logKey(l);
+    if (synced.l[l.id] === k) return;
+    synced.l[l.id] = k; delete l._pending;
+    ops.push(['set', logRef(l.vehicleId, l.id), logData(l)]);
+  });
+  Object.keys(synced.l).forEach(lid => {
+    if (live.has(lid)) return;
+    const vid = JSON.parse(synced.l[lid]).__v;
+    if (vehicles.some(v => v.id === vid && !v._ended) && synced.loaded[vid]) ops.push(['delete', logRef(vid, lid)]);
+    delete synced.l[lid];
+  });
+  ops.push(['set', privRef(me), { schema: SCHEMA, profiles, activeProfileId, activeVehicleId, updatedAt: Date.now() }, true]);
+  // merge-sets need the 4th flag
+  for (let i = 0; i < ops.length; i += 100) {
+    const b = fs().writeBatch(cloud.db);
+    ops.slice(i, i + 100).forEach(([op, ref, data, merge]) => op === 'set' ? b.set(ref, data, merge ? { merge: true } : undefined) : op === 'update' ? b.update(ref, data) : b.delete(ref));
+    b.commit().catch(err => {
+      console.warn('Sync write failed', err); setCloud('error');
+      toast(err && err.code === 'permission-denied' ? 'You don’t have permission for that change on a shared vehicle.' : 'Couldn’t sync that change. It’s saved on this phone.');
+    });
+  }
 }
+
+// ============================================================
+// SHARING
+// ============================================================
+const DAY = 86400000;
+const SHARE_DURATIONS = [['off', 'Until I turn it off'], ['1d', '1 day'], ['1w', '1 week'], ['1m', '1 month'], ['1y', '1 year'], ['date', 'Pick a date']];
+function untilFrom(choice, dateStr) {
+  const now = Date.now();
+  if (choice === '1d') return now + DAY;
+  if (choice === '1w') return now + 7 * DAY;
+  if (choice === '1m') { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.getTime(); }
+  if (choice === '1y') { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.getTime(); }
+  if (choice === 'date' && dateStr) return new Date(dateStr + 'T23:59:59').getTime();
+  return null;
+}
+function untilLabel(ms) {
+  if (!ms) return 'Until turned off';
+  if (ms < Date.now()) return 'Access ended';
+  const d = new Date(ms);
+  const left = Math.ceil((ms - Date.now()) / DAY);
+  return left <= 2 ? `Until ${d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : `Until ${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+const canEditVehicle = v => !!v && (!v._role || v._role === 'owner');
+const canEditLog = l => { const v = vehicles.find(x => x.id === l.vehicleId); return canEditVehicle(v) || !l.byUid || l.byUid === meUid(); };
+const isSharedVehicle = v => !!v && (v._role === 'editor' || Object.keys(v._members || {}).length > 0);
+
+function randomCode() {
+  const a = new Uint8Array(12); crypto.getRandomValues(a);
+  return [...a].map(x => 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'[x % 56]).join('');
+}
+function inviteLink(code) { return `${location.origin}${location.pathname}?join=${code}`; }
+
+function createInvite(vid, choice, dateStr) {
+  const v = vehicles.find(x => x.id === vid); if (!v || !cloud.user) return null;
+  const untilMs = untilFrom(choice, dateStr);
+  if (choice === 'date' && (!untilMs || untilMs < Date.now())) return { error: 'Pick a date in the future.' };
+  pushToCloud();                       // make sure the vehicle record exists first
+  const code = randomCode();
+  const T = fs().Timestamp;
+  runOps([['set', inviteRef(code), {
+    vehicleId: vid, vehicleName: v.makeModel, ownerUid: meUid(), ownerName: activeProfile()?.name || cloud.email,
+    role: 'editor', until: untilMs ? T.fromMillis(untilMs) : null, untilMs, expiresAt: T.fromMillis(Date.now() + 7 * DAY),
+    usedBy: null, createdAt: Date.now()
+  }]]);
+  return { code, untilMs };
+}
+
+function promptJoinSignIn() {
+  openSheet('signIn', 'login');
+  toast('Sign in or create an account to accept the shared vehicle.');
+}
+async function handlePendingJoin() {
+  const code = localStorage.getItem(key('pendingJoin'));
+  if (!code || !cloud.user) return;
+  try {
+    const s = await fs().getDoc(inviteRef(code));
+    if (!s.exists()) { localStorage.removeItem(key('pendingJoin')); toast('That invite link isn’t valid.'); return; }
+    const inv = s.data();
+    if (inv.ownerUid === meUid()) { localStorage.removeItem(key('pendingJoin')); toast('That’s your own invite. Send it to the person you want to share with.'); return; }
+    if (inv.usedBy && inv.usedBy !== meUid()) { localStorage.removeItem(key('pendingJoin')); toast('That invite has already been used. Ask for a new link.'); return; }
+    if (tsMs(inv.expiresAt) < Date.now()) { localStorage.removeItem(key('pendingJoin')); toast('That invite has expired. Ask for a new link.'); return; }
+    const top = stack[stack.length - 1];
+    openSheet('join', { code, inv }, { replace: !!(top && top.type === 'sheet') });
+  } catch (e) {
+    toast(navigator.onLine ? 'Couldn’t open the invite. Check the Firestore rules.' : 'Connect to the internet to accept the invite.');
+  }
+}
+async function acceptInvite(code, inv) {
+  const me = meUid(), name = activeProfile()?.name || cloud.email;
+  const b = fs().writeBatch(cloud.db);
+  b.update(vehRef(inv.vehicleId), {
+    [`members.${me}`]: { role: inv.role, name, until: inv.until ?? null, untilMs: inv.untilMs ?? null, invite: code, joinedAt: Date.now() },
+    memberUids: fs().arrayUnion(me), updatedAt: Date.now()
+  });
+  b.set(memRef(me, inv.vehicleId), { uid: me, vehicleId: inv.vehicleId, ownerUid: inv.ownerUid, role: inv.role, untilMs: inv.untilMs ?? null, joinedAt: Date.now() });
+  b.update(inviteRef(code), { usedBy: me, usedAt: Date.now() });
+  localStorage.removeItem(key('pendingJoin'));
+  await b.commit();
+  retries[inv.vehicleId] = 0;
+  const old = vehicles.find(x => x.id === inv.vehicleId);
+  if (old && old._ended) { unlisten('sv:' + inv.vehicleId); old._ended = false; }
+  if (!listeners['sv:' + inv.vehicleId]) watchShared(inv.vehicleId);
+  activeVehicleId = inv.vehicleId;
+}
+function leaveShared(vid) {
+  const me = meUid();
+  const v = vehicles.find(x => x.id === vid);
+  const ops = [['delete', memRef(me, vid)]];
+  if (v && !v._ended) ops.unshift(['update', vehRef(vid), { [`members.${me}`]: fs().deleteField(), memberUids: fs().arrayRemove(me), updatedAt: Date.now() }]);
+  unlisten('sv:' + vid); removeVehicleLocal(vid);
+  runOps(ops); normalize(); saveLocal();
+}
+function removeMember(vid, uidv) {
+  const v = vehicles.find(x => x.id === vid); if (!v) return;
+  runOps([['update', vehRef(vid), { [`members.${uidv}`]: fs().deleteField(), memberUids: fs().arrayRemove(uidv), updatedAt: Date.now() }], ['delete', memRef(uidv, vid)]]);
+  delete v._members[uidv];
+}
+function deleteOwnedVehicleCloud(v) {
+  // Members' index entries go first, while the vehicle record still exists for the rules check.
+  const ops = Object.keys(v._members || {}).map(u => ['delete', memRef(u, v.id)]);
+  runOps(ops);
+}
+
+// "New from others" counter per shared vehicle
+function newFromOthers(v) {
+  if (!cloud.user || !isSharedVehicle(v)) return [];
+  const seen = num(localStorage.getItem(key('seen_' + v.id)), 0);
+  return logs.filter(l => l.vehicleId === v.id && l.byUid && l.byUid !== meUid() && (l.createdAt || 0) > seen);
+}
+function markSeen(v) { if (v) localStorage.setItem(key('seen_' + v.id), String(Date.now())); }
 
 // ============================================================
 // START
 // ============================================================
 function start() {
   applyTheme(); updateOnline();
+  const params = new URLSearchParams(location.search);
+  if (params.get('join')) { localStorage.setItem(key('pendingJoin'), params.get('join').replace(/[^A-Za-z0-9]/g, '').slice(0, 40)); history.replaceState(null, '', location.pathname); }
   const existing = loadState();
   const hashTab = (location.hash || '').slice(1);
   if (TABS.some(t => t.id === hashTab)) ui.tab = hashTab;
   history.replaceState({ mcDepth: 0 }, '', '#' + ui.tab);
   render();
-  if (!existing || !localStorage.getItem(key('welcomed'))) { localStorage.setItem(key('welcomed'), '1'); setTimeout(() => openSheet('welcome'), 400); }
-  if (navigator.onLine) ensureFirebase().catch(() => setCloud('local'));
+  const joining = !!localStorage.getItem(key('pendingJoin'));
+  if (!joining && (!existing || !localStorage.getItem(key('welcomed')))) { localStorage.setItem(key('welcomed'), '1'); setTimeout(() => openSheet('welcome'), 400); }
+  if (joining) localStorage.setItem(key('welcomed'), '1');
+  if (navigator.onLine || joining) ensureFirebase().catch(() => { setCloud('local'); if (joining) toast('Connect to the internet to accept the invite.'); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 start();
