@@ -167,6 +167,20 @@ button.mc-stat:active { background:var(--surface-2); }
 .ql-preview { display:flex; flex-wrap:wrap; gap:var(--space-2); margin-top:var(--space-2); font-size:14px; color:var(--ink-muted); }
 .ql-preview b { color:var(--ink); font-weight:600; }
 
+/* Quick log card */
+.ql-card { padding:var(--space-5) var(--space-4); }
+textarea.mc-input.ql-input { min-height:104px; padding:var(--space-3) var(--space-4); font-family:var(--font-sans) !important; font-size:20px !important; line-height:28px !important; resize:none; background:var(--surface-2); border-color:var(--border); }
+.ql-preview:empty { display:none; }
+.ql-preview { display:flex; flex-wrap:wrap; gap:var(--space-2); margin:var(--space-3) 0 0; }
+.ql-preview .pill { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 var(--space-3); border-radius:var(--radius-pill); background:var(--accent-soft); color:var(--accent-ink); font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; }
+.ql-preview .pill.muted { background:var(--surface-2); color:var(--ink-muted); }
+.ql-preview .pill .mc-ico { width:16px; height:16px; }
+.ql-chips { display:flex; gap:var(--space-2); overflow-x:auto; margin:var(--space-3) calc(var(--space-4) * -1) 0; padding:0 var(--space-4); scrollbar-width:none; }
+.ql-chips::-webkit-scrollbar { display:none; }
+.ql-chips .chip { font-weight:500; color:var(--ink-muted); }
+.ql-actions { display:grid; grid-template-columns:1fr 2fr; gap:var(--space-3); margin-top:var(--space-4); }
+.ql-actions .mc-btn { min-height:52px; }
+
 /* Chart */
 .chart { width:100%; height:auto; max-height:220px; display:block; margin-top:var(--space-3); }
 .legend { display:flex; gap:var(--space-4); flex-wrap:wrap; margin-top:var(--space-2); font-size:13px; color:var(--ink-muted); }
@@ -741,14 +755,20 @@ function screenHome() {
     </div>
 
     <h3 class="mc-section-label">Quick log</h3>
-    <div class="pad">
-      <form class="quicklog" data-form="quick" autocomplete="off">
-        <label class="mc-search"><span class="sr-only">Quick log</span>${ic('search')}
-          <input class="mc-input" id="quickInput" name="q" type="text" enterkeyhint="send" placeholder="petrol 500 at 12450" autocapitalize="off"></label>
-        <button type="button" class="mc-iconbtn" data-act="voice" aria-label="Speak a log">${ic('mic')}</button>
-        <button type="submit" class="mc-iconbtn" aria-label="Save quick log" style="background:var(--accent);color:var(--on-accent)">${ic('send')}</button>
+    <div class="mc-card ql-card">
+      <form data-form="quick" autocomplete="off">
+        <label for="quickInput" class="card-title" style="display:block">What did you spend on?</label>
+        <span class="card-sub" style="display:block;margin-bottom:12px">Type or speak it in your own words. MotorLog fills in the rest.</span>
+        <textarea class="mc-input ql-input" id="quickInput" name="q" rows="2" enterkeyhint="send" autocapitalize="sentences" placeholder="Petrol ₹500 at 12450"></textarea>
+        <div class="ql-preview" id="qlPreview" aria-live="polite"></div>
+        <div class="ql-chips" role="group" aria-label="Examples">
+          ${['Petrol ₹500 at ' + ((v.odometer || 0) + 150), 'Chain lube 300', 'Toll 150', 'Service 2500'].map(t => `<button type="button" class="chip" data-act="qlExample" data-text="${esc(t)}">${esc(t)}</button>`).join('')}
+        </div>
+        <div class="ql-actions">
+          <button type="button" class="mc-btn" data-act="voice">${ic('mic')}Speak</button>
+          <button type="submit" class="mc-btn mc-btn-primary">${ic('check')}Save</button>
+        </div>
       </form>
-      <div class="ql-preview" id="qlPreview"><span class="mc-hint">Type what you spent, e.g. “chain lube 300” or “fuel ₹950 odo 12600”.</span></div>
     </div>
 
     <h3 class="mc-section-label">Add</h3>
@@ -1720,6 +1740,7 @@ const ACTIONS = {
   },
   theme: el => { localStorage.setItem(key('theme'), el.dataset.theme); applyTheme(); render(); },
   voice: () => startVoice(),
+  qlExample: el => { const i = $('#quickInput'); if (!i) return; i.value = el.dataset.text; quickPreview(i.value); i.focus(); },
   ics: el => downloadICS(el.dataset.kind),
   print: () => { buildPrint(); closeTopSheet(true); setTimeout(() => window.print(), 350); },
   dossier: () => openSheet('dossier'),
@@ -1773,6 +1794,9 @@ document.addEventListener('input', e => {
   }
   if (e.target.id === 'quickInput') quickPreview(e.target.value);
 });
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'quickInput' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); }
+});
 document.addEventListener('change', e => {
   if (e.target.id === 'prefRate') { const r = num(e.target.value); if (r > 0) { localStorage.setItem(key('fuel_rate'), String(r)); toast('Fuel price saved', { tick: true }); } }
   if (e.target.id === 'importFile') importBackup(e.target.files[0]);
@@ -1780,9 +1804,11 @@ document.addEventListener('change', e => {
 
 function quickPreview(val) {
   const box = $('#qlPreview'); const v = activeVehicle(); if (!box || !v) return;
-  if (!val || val.trim().length < 3) { box.innerHTML = '<span class="mc-hint">Type what you spent, e.g. “chain lube 300” or “fuel ₹950 odo 12600”.</span>'; return; }
+  if (!val || val.trim().length < 3) { box.innerHTML = ''; return; }
   const r = parseQuickLog(val, v);
-  box.innerHTML = `<span><b>${TYPE_LABEL[r.type]}</b></span><span>·</span><span><b class="num">${r.amount ? moneyPlain(r.amount) : 'no amount'}</b></span>${r.litres ? `<span>·</span><span class="num">${fmtNum(r.litres, 2)} L</span>` : ''}<span>·</span><span class="num">${fmtInt(r.odometer)} km</span>`;
+  const pill = (icon, text, muted) => `<span class="pill ${muted ? 'muted' : ''}">${ic(icon)}${esc(text)}</span>`;
+  box.innerHTML = pill(typeIcon(r.type), TYPE_LABEL[r.type]) + pill('coins', r.amount ? moneyPlain(r.amount) : 'Add an amount', !r.amount)
+    + (r.litres ? pill('drop', `${fmtNum(r.litres, 2)} L`) : '') + pill('gauge', `${fmtInt(r.odometer)} km`, r.odometer === v.odometer);
 }
 
 function startVoice() {
