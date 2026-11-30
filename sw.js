@@ -1,5 +1,5 @@
 // MotorLog Pro service worker: opens offline after the first visit.
-const VERSION = 'motorlog-v4.9';
+const VERSION = 'motorlog-v4.9.1';
 const SHELL = [
   './',
   './index.html',
@@ -19,7 +19,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('motorlog-v') && k !== VERSION).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -28,6 +28,8 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // The beta lives in /beta/ with its own service worker: leave it alone.
+  if (url.origin === self.location.origin && url.pathname.includes('/beta/')) return;
 
   // The app page: network first so updates arrive, cached copy when offline.
   if (req.mode === 'navigate') {

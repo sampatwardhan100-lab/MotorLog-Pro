@@ -1,0 +1,1990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" id="themeColor" content="#f6f6f4">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MotorLog β">
+<title>MotorLog Pro 5.0 Beta</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/svg+xml" href="../icons/icon.svg">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<style>
+/* ===== Mobile Core tokens — MotorLog accent: amber ===== */
+:root {
+  --bg:#f6f6f4; --surface:#ffffff; --surface-2:#eeeeeb; --border:#e2e2dd; --border-strong:#85857f;
+  --ink:#18191a; --ink-muted:#5a5d61;
+  --accent:#b45309; --on-accent:#ffffff; --accent-soft:#fdecc8; --accent-ink:#92400e;
+  --danger:#b42318; --on-danger:#ffffff; --success:#157f3d; --warning:#9a5a06; --focus:#b45309;
+  --toast-bg:#1f2224; --toast-ink:#f2f3f4; --scrim:rgba(0,0,0,.4);
+  --shadow-sheet:0 -8px 32px rgba(0,0,0,.12); --shadow-fab:0 4px 16px rgba(0,0,0,.18);
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px;
+  --radius-sm:10px; --radius-md:14px; --radius-lg:20px; --radius-pill:999px;
+  --tap-target:48px; --app-bar-height:56px; --bottom-nav-height:64px; --content-max:640px;
+  --font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1); --dur-fast:150ms; --dur-base:220ms; --dur-screen:300ms; --stagger:40ms;
+}
+html[data-theme="dark"] {
+  --bg:#0e0f10; --surface:#17191b; --surface-2:#222528; --border:#2c3034; --border-strong:#737a82;
+  --ink:#f2f3f4; --ink-muted:#a6abb1;
+  --accent:#fbbf24; --on-accent:#1c1305; --accent-soft:#3a2a08; --accent-ink:#fde68a;
+  --danger:#f97066; --on-danger:#2a0a07; --success:#4ade80; --warning:#fbbf24; --focus:#fcd34d;
+  --toast-bg:#e9ebed; --toast-ink:#18191a; --scrim:rgba(0,0,0,.6);
+  --shadow-sheet:0 -8px 32px rgba(0,0,0,.5); --shadow-fab:0 4px 16px rgba(0,0,0,.6);
+}
+
+/* ===== Base ===== */
+* { box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; font-family:var(--font-sans); font-size:16px; line-height:24px; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; min-height:100dvh; }
+button, input, select, textarea { font:inherit; color:inherit; }
+button { -webkit-tap-highlight-color:transparent; touch-action:manipulation; cursor:pointer; }
+a { color:var(--accent-ink); }
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.mc-ico { width:24px; height:24px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.num { font-variant-numeric:tabular-nums; }
+[hidden] { display:none !important; }
+.sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+h2, h3, p { margin:0; }
+
+/* ===== Shell ===== */
+.mc-appbar { position:fixed; top:0; left:0; right:0; z-index:30; display:flex; align-items:center; gap:var(--space-1);
+  height:calc(var(--app-bar-height) + env(safe-area-inset-top)); padding:env(safe-area-inset-top) max(var(--space-1), env(safe-area-inset-right)) 0 max(var(--space-1), env(safe-area-inset-left));
+  background:var(--surface); border-bottom:1px solid transparent; transition:border-color var(--dur-base); }
+.mc-appbar-title { flex:1; margin:0; font-size:17px; line-height:22px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-left:var(--space-2); }
+.mc-appbar .mc-appbar-small { opacity:0; transform:translateY(6px); transition:opacity var(--dur-base), transform var(--dur-base); }
+body.mc-collapsed .mc-appbar .mc-appbar-small { opacity:1; transform:none; }
+body.mc-collapsed .mc-appbar { border-bottom-color:var(--border); }
+.mc-iconbtn { display:inline-grid; place-items:center; width:var(--tap-target); height:var(--tap-target); border:0; border-radius:var(--radius-pill); background:transparent; color:var(--ink); flex:none; position:relative; }
+.mc-iconbtn:active { background:var(--surface-2); }
+.mc-iconbtn.danger { color:var(--danger); }
+.sync-dot { position:absolute; right:11px; top:11px; width:9px; height:9px; border-radius:50%; border:2px solid var(--surface); background:var(--ink-muted); }
+.sync-dot.on { background:var(--success); }
+.sync-dot.err { background:var(--danger); }
+
+#screen { padding-top:calc(var(--app-bar-height) + env(safe-area-inset-top)); padding-bottom:calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 96px);
+  padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset-right); max-width:var(--content-max); margin:0 auto; }
+.mc-largetitle { margin:0; padding:var(--space-2) var(--space-4) var(--space-1); font-size:28px; line-height:34px; font-weight:700; letter-spacing:-0.01em; }
+.lt-sub { padding:0 var(--space-4) var(--space-3); color:var(--ink-muted); font-size:14px; line-height:20px; }
+
+.mc-bottomnav { position:fixed; left:0; right:0; bottom:0; z-index:30; display:grid; grid-auto-flow:column; grid-auto-columns:1fr;
+  height:calc(var(--bottom-nav-height) + env(safe-area-inset-bottom)); padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background:var(--surface); border-top:1px solid var(--border); }
+.mc-tab { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border:0; background:transparent; color:var(--ink-muted); font-size:12px; line-height:16px; font-weight:500; min-height:var(--tap-target); }
+.mc-tab-pill { display:grid; place-items:center; width:56px; height:30px; border-radius:var(--radius-pill); transition:transform var(--dur-fast); }
+.mc-tab:active .mc-tab-pill { transform:scale(.88); }
+.mc-tab[aria-current="page"] { color:var(--accent-ink); font-weight:600; }
+.mc-tab[aria-current="page"] .mc-tab-pill { background:var(--accent-soft); animation:mc-pill-in .32s var(--ease); }
+
+.mc-fab { position:fixed; z-index:29; right:max(var(--space-4), env(safe-area-inset-right)); bottom:calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-4));
+  display:inline-flex; align-items:center; gap:var(--space-2); height:56px; padding:0 var(--space-5) 0 var(--space-4); border:0; border-radius:var(--radius-pill);
+  background:var(--accent); color:var(--on-accent); font-weight:600; font-size:16px; box-shadow:var(--shadow-fab);
+  transition:padding .25s var(--ease), gap .25s, transform var(--dur-fast), opacity var(--dur-base); }
+.mc-fab:active { transform:scale(.94); }
+.mc-fab .mc-fab-label { display:inline-block; max-width:110px; overflow:hidden; white-space:nowrap; transition:max-width .25s var(--ease), opacity .2s; }
+.mc-fab.mini { padding:0 16px; gap:0; }
+.mc-fab.mini .mc-fab-label { max-width:0; opacity:0; }
+.mc-fab[hidden] { display:none; }
+
+/* iPad / Mac: side rail */
+@media (min-width:1024px) {
+  .mc-bottomnav { top:0; right:auto; width:96px; height:auto; grid-auto-flow:row; grid-auto-rows:80px; align-content:start; padding:calc(var(--app-bar-height) + env(safe-area-inset-top) + 16px) 0 0; border-top:0; border-right:1px solid var(--border); }
+  .mc-appbar { left:96px; }
+  #screen { padding-bottom:120px; }
+  body { padding-left:96px; }
+  .mc-fab { bottom:var(--space-6); right:var(--space-6); }
+}
+
+/* ===== Lists & rows ===== */
+.mc-section-label { display:flex; justify-content:space-between; align-items:baseline; gap:var(--space-2); margin:0; padding:var(--space-5) var(--space-4) var(--space-2); font-size:13px; line-height:18px; font-weight:600; color:var(--ink-muted); text-transform:uppercase; letter-spacing:.04em; }
+.mc-section-label .mc-btn-text { text-transform:none; letter-spacing:0; min-height:32px; font-size:14px; padding:0; }
+.mc-list { margin:0 var(--space-4); padding:0; list-style:none; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; }
+.mc-row { display:flex; align-items:center; gap:var(--space-3); min-height:64px; padding:var(--space-3) var(--space-3) var(--space-3) var(--space-4); width:100%; border:0; background:transparent; text-align:left; color:var(--ink); text-decoration:none; }
+.mc-list > li + li > .mc-row, .mc-list > li + li > .mc-sw > .mc-row { border-top:1px solid var(--border); }
+button.mc-row:active, a.mc-row:active { background:var(--surface-2); }
+.mc-row-lead { display:grid; place-items:center; width:40px; height:40px; border-radius:var(--radius-sm); background:var(--accent-soft); color:var(--accent-ink); flex:none; }
+.mc-row-lead.neutral { background:var(--surface-2); color:var(--ink); }
+.mc-row-lead.danger { background:var(--danger); color:var(--on-danger); }
+.mc-row-main { flex:1; min-width:0; }
+.mc-row-title { display:block; font-size:17px; line-height:22px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mc-row-sub { display:block; font-size:14px; line-height:20px; color:var(--ink-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mc-row-trail { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; flex:none; }
+.mc-row-trail small { display:block; font-size:12px; line-height:16px; font-weight:500; color:var(--ink-muted); }
+.mc-chev { width:20px; height:20px; color:var(--ink-muted); }
+.mc-badge { display:inline-flex; align-items:center; gap:4px; padding:0 var(--space-2); border-radius:var(--radius-pill); font-size:12px; line-height:20px; font-weight:600; white-space:nowrap; }
+.mc-badge-ok { color:var(--success); }
+.mc-badge-warn { color:var(--warning); }
+.mc-badge-bad { color:var(--danger); }
+.mc-badge-muted { color:var(--ink-muted); }
+.mc-badge .mc-ico { width:14px; height:14px; stroke-width:2.5; }
+.meter { height:6px; border-radius:var(--radius-pill); background:var(--surface-2); overflow:hidden; margin-top:6px; }
+.meter > span { display:block; height:100%; border-radius:inherit; background:var(--success); transform-origin:left; animation:mc-grow .7s var(--ease) .1s both; }
+.meter.warn > span { background:var(--warning); }
+.meter.bad > span { background:var(--danger); }
+.row-actions { display:flex; gap:var(--space-1); flex:none; }
+
+/* ===== Buttons ===== */
+.mc-btn { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-height:var(--tap-target); padding:0 var(--space-5); border-radius:var(--radius-md); border:1px solid var(--border-strong); background:var(--surface); color:var(--ink); font-size:16px; font-weight:600; transition:transform .1s; text-decoration:none; }
+.mc-btn:active { transform:scale(.97); background:var(--surface-2); }
+.mc-btn-primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
+.mc-btn-primary:active { background:var(--accent); filter:brightness(.92); }
+.mc-btn-danger { background:var(--danger); border-color:var(--danger); color:var(--on-danger); }
+.mc-btn-text { border-color:transparent; background:transparent; color:var(--accent-ink); padding:0 var(--space-3); }
+.mc-btn-text.danger { color:var(--danger); }
+.mc-btn-block { width:100%; }
+.mc-btn-sm { min-height:40px; padding:0 var(--space-3); font-size:14px; border-radius:var(--radius-sm); }
+.mc-btn[disabled] { opacity:.5; pointer-events:none; }
+.mc-spin { width:18px; height:18px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; animation:mc-spin .7s linear infinite; }
+
+/* ===== Cards & stats ===== */
+.pad { padding:0 var(--space-4); }
+.mc-card { margin:0 var(--space-4); padding:var(--space-4); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); }
+.stat-grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--space-3); padding:0 var(--space-4); }
+.mc-stat { display:block; width:100%; text-align:left; padding:var(--space-4); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); color:var(--ink); }
+button.mc-stat:active { background:var(--surface-2); }
+.mc-stat-label { display:flex; align-items:center; gap:6px; font-size:13px; line-height:18px; font-weight:600; color:var(--ink-muted); }
+.mc-stat-label .mc-ico { width:16px; height:16px; }
+.mc-stat-value { display:block; margin-top:var(--space-1); font-size:30px; line-height:36px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-0.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mc-stat-value small { font-size:15px; font-weight:600; color:var(--ink-muted); margin-left:2px; }
+.mc-stat-delta { display:block; font-size:13px; line-height:18px; color:var(--ink-muted); }
+.mc-stat-delta.up { color:var(--success); }
+.mc-stat-delta.down { color:var(--warning); }
+
+/* Vehicle chips */
+.chips { display:flex; gap:var(--space-2); overflow-x:auto; padding:var(--space-1) var(--space-4) var(--space-3); scrollbar-width:none; }
+.chips::-webkit-scrollbar { display:none; }
+.chip { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 var(--space-4); border-radius:var(--radius-pill); border:1px solid var(--border-strong); background:var(--surface); color:var(--ink); font-size:15px; font-weight:600; white-space:nowrap; }
+.chip[aria-pressed="true"] { background:var(--accent-soft); border-color:var(--accent-soft); color:var(--accent-ink); }
+.chip .mc-ico { width:18px; height:18px; }
+
+/* Quick log */
+.quicklog { display:flex; gap:var(--space-2); align-items:center; }
+.quicklog .mc-search { flex:1; }
+.ql-preview { display:flex; flex-wrap:wrap; gap:var(--space-2); margin-top:var(--space-2); font-size:14px; color:var(--ink-muted); }
+.ql-preview b { color:var(--ink); font-weight:600; }
+
+/* Chart */
+.chart { width:100%; height:auto; max-height:220px; display:block; margin-top:var(--space-3); }
+.legend { display:flex; gap:var(--space-4); flex-wrap:wrap; margin-top:var(--space-2); font-size:13px; color:var(--ink-muted); }
+.legend i { display:inline-block; width:14px; height:3px; border-radius:2px; vertical-align:middle; margin-right:6px; background:var(--accent); }
+.legend i.dash { background:repeating-linear-gradient(90deg, var(--ink-muted) 0 4px, transparent 4px 7px); }
+.bars { display:flex; flex-direction:column; gap:var(--space-3); margin-top:var(--space-3); }
+.bar-row { display:grid; grid-template-columns:88px 1fr auto; gap:var(--space-3); align-items:center; font-size:14px; }
+.mc-bar { display:block; height:12px; border-radius:var(--radius-pill); background:var(--accent); transform-origin:left; animation:mc-grow .7s var(--ease) .12s both; min-width:4px; }
+.mc-bar.c2 { background:var(--ink-muted); }
+.mc-bar.c3 { background:var(--success); }
+.mc-bar.c4 { background:var(--border-strong); }
+.card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:var(--space-3); }
+.card-title { font-size:17px; line-height:22px; font-weight:600; }
+.card-sub { font-size:14px; line-height:20px; color:var(--ink-muted); }
+
+/* ===== Fields ===== */
+.mc-field { display:block; margin-bottom:var(--space-4); }
+.mc-label { display:block; margin-bottom:6px; font-size:13px; line-height:18px; font-weight:600; }
+.mc-input { display:block; width:100%; min-height:var(--tap-target); padding:0 var(--space-3); border:1px solid var(--border-strong); border-radius:var(--radius-sm); background:var(--surface); font-size:16px; -webkit-appearance:none; appearance:none; }
+select.mc-input { background-image:linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%), linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%); background-position:calc(100% - 18px) 21px, calc(100% - 13px) 21px; background-size:5px 5px; background-repeat:no-repeat; padding-right:36px; }
+textarea.mc-input { padding:var(--space-3); min-height:120px; font-family:var(--font-mono); font-size:14px !important; line-height:20px; }
+.mc-input:focus { outline:2px solid var(--focus); outline-offset:1px; border-color:var(--focus); }
+input[type="date"].mc-input { line-height:46px; }
+.mc-input-affix { position:relative; }
+.mc-input-affix > span { position:absolute; left:var(--space-3); top:50%; transform:translateY(-50%); color:var(--ink-muted); pointer-events:none; }
+.mc-input-affix .mc-input { padding-left:32px; }
+.mc-input-affix.suffix > span { left:auto; right:var(--space-3); }
+.mc-input-affix.suffix .mc-input { padding-left:var(--space-3); padding-right:48px; }
+.mc-help { display:block; margin-top:6px; font-size:14px; line-height:20px; color:var(--ink-muted); }
+.mc-field-error .mc-input { border-color:var(--danger); border-width:2px; }
+.mc-field-error .mc-help { color:var(--danger); }
+.field-row { display:grid; grid-template-columns:1fr 1fr; gap:var(--space-3); }
+.check-row { display:flex; align-items:center; gap:var(--space-3); min-height:var(--tap-target); padding:var(--space-2) 0; font-size:16px; }
+.check-row input { width:22px; height:22px; accent-color:var(--accent); flex:none; }
+.check-list { border:1px solid var(--border); border-radius:var(--radius-sm); padding:0 var(--space-3); margin-bottom:var(--space-4); }
+.check-list .check-row + .check-row { border-top:1px solid var(--border); }
+.mc-search { position:relative; display:block; }
+.mc-search .mc-ico { position:absolute; left:12px; top:13px; width:22px; height:22px; color:var(--ink-muted); pointer-events:none; }
+.mc-search .mc-input { padding-left:42px; border-color:var(--border); background:var(--surface-2); }
+.mc-hint { font-size:13px; line-height:18px; color:var(--ink-muted); }
+.summary-pill { display:flex; justify-content:space-between; align-items:center; padding:var(--space-3) var(--space-4); border-radius:var(--radius-sm); background:var(--accent-soft); color:var(--accent-ink); font-weight:600; margin-bottom:var(--space-4); }
+.photo-pick { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3); border:1px dashed var(--border-strong); border-radius:var(--radius-sm); margin-bottom:var(--space-4); min-height:64px; cursor:pointer; }
+.photo-pick img { width:56px; height:56px; object-fit:cover; border-radius:8px; }
+
+/* Segmented */
+.mc-seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; padding:3px; border-radius:var(--radius-pill); background:var(--surface-2); }
+.mc-seg button { min-height:42px; border:0; border-radius:var(--radius-pill); background:transparent; color:var(--ink-muted); font-size:15px; font-weight:600; padding:0 var(--space-2); }
+.mc-seg button[aria-pressed="true"] { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+
+/* ===== Sheets ===== */
+.layer { position:fixed; inset:0; z-index:50; }
+.mc-scrim { position:absolute; inset:0; background:var(--scrim); animation:mc-fade-only var(--dur-base) var(--ease); }
+.mc-sheet { position:absolute; left:0; right:0; bottom:0; max-height:92dvh; display:flex; flex-direction:column; background:var(--surface); border-radius:var(--radius-lg) var(--radius-lg) 0 0; box-shadow:var(--shadow-sheet);
+  transition:transform var(--dur-screen) var(--ease); animation:mc-sheet-up var(--dur-screen) var(--ease); overscroll-behavior:contain; }
+.mc-sheet.drag { transition:none; }
+.layer.closing .mc-sheet { transform:translateY(100%); }
+.layer.closing .mc-scrim { opacity:0; transition:opacity var(--dur-base); }
+.sheet-top { padding:var(--space-2) var(--space-4) 0; touch-action:none; cursor:grab; }
+.mc-grabber { width:36px; height:5px; margin:0 auto var(--space-3); border-radius:var(--radius-pill); background:var(--border-strong); }
+.mc-sheet-head { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); margin-bottom:var(--space-3); }
+.mc-sheet-title { margin:0; font-size:20px; line-height:26px; font-weight:600; }
+.sheet-body { flex:1; overflow-y:auto; padding:0 var(--space-4) var(--space-4); -webkit-overflow-scrolling:touch; }
+.sheet-body > p.lead { color:var(--ink-muted); margin-bottom:var(--space-4); font-size:15px; line-height:22px; }
+.sheet-body .mc-list, .sheet-body .mc-card { margin-left:0; margin-right:0; }
+.mc-actionbar { display:flex; gap:var(--space-3); padding:var(--space-3) var(--space-4) max(env(safe-area-inset-bottom), var(--space-3)); background:var(--surface); border-top:1px solid var(--border); }
+.mc-actionbar .mc-btn { flex:1; }
+.sheet-noaction .sheet-body { padding-bottom:max(env(safe-area-inset-bottom), var(--space-5)); }
+@media (min-width:640px) {
+  .mc-sheet { left:50%; right:auto; width:560px; transform:translateX(-50%); bottom:var(--space-6); border-radius:var(--radius-lg); max-height:calc(100dvh - 64px); animation:mc-dialog-in var(--dur-screen) var(--ease); }
+  .layer.closing .mc-sheet { transform:translate(-50%, 24px); opacity:0; transition:transform var(--dur-base), opacity var(--dur-base); }
+  .mc-actionbar { border-radius:0 0 var(--radius-lg) var(--radius-lg); padding-bottom:var(--space-3); }
+}
+
+/* ===== Toast, banner, states ===== */
+#toastHost { position:fixed; z-index:60; left:50%; transform:translateX(-50%); bottom:calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 88px); width:min(560px, calc(100vw - 32px)); pointer-events:none; }
+@media (min-width:1024px) { #toastHost { bottom:var(--space-6); margin-left:48px; } }
+.mc-toast { display:flex; align-items:center; gap:var(--space-3); min-height:48px; padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius:var(--radius-md); background:var(--toast-bg); color:var(--toast-ink); font-size:15px; line-height:20px; box-shadow:var(--shadow-fab); pointer-events:auto; animation:mc-fade-in var(--dur-base) var(--ease); transition:opacity .18s, transform .18s; }
+.mc-toast.out { opacity:0; transform:translateY(8px); }
+.mc-toast > span:not(.mc-tick) { flex:1; padding:6px 0; }
+.mc-toast button { min-height:40px; padding:0 var(--space-3); border:0; border-radius:var(--radius-sm); background:transparent; color:inherit; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.mc-tick { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--accent); color:var(--on-accent); flex:none; animation:mc-tick-pop .4s var(--ease); }
+.mc-tick .mc-ico { width:16px; height:16px; stroke-width:3; }
+.mc-banner { display:none; align-items:center; gap:var(--space-2); margin:var(--space-2) var(--space-4) 0; padding:var(--space-2) var(--space-3); border-radius:var(--radius-sm); background:var(--surface-2); color:var(--ink); font-size:14px; line-height:20px; }
+.mc-banner .mc-ico { color:var(--warning); width:20px; height:20px; }
+body.offline .mc-banner.offline-only { display:flex; }
+.mc-banner.show { display:flex; }
+.beta-banner { display:flex; align-items:center; gap:var(--space-2); margin:var(--space-2) var(--space-4) 0; padding:var(--space-2) var(--space-3); border-radius:var(--radius-sm); border:1px dashed var(--border-strong); font-size:13px; line-height:18px; color:var(--ink-muted); }
+.beta-banner b { color:var(--accent-ink); }
+.mc-empty { text-align:center; padding:var(--space-6) var(--space-5); }
+.mc-empty .mc-row-lead { width:56px; height:56px; margin:0 auto var(--space-3); border-radius:var(--radius-pill); }
+.mc-empty p { color:var(--ink-muted); margin:var(--space-1) 0 var(--space-4); }
+.ice-card { text-align:center; padding:var(--space-5) var(--space-4); border:1px solid var(--border); border-radius:var(--radius-md); margin-bottom:var(--space-4); }
+.ice-card .big { font-size:22px; line-height:28px; font-weight:700; margin:var(--space-1) 0; }
+
+/* Swipe rows */
+.mc-sw { position:relative; overflow:hidden; }
+.mc-swbg { position:absolute; inset:0; display:flex; align-items:center; justify-content:flex-end; gap:6px; padding-right:var(--space-5); background:var(--danger); color:var(--on-danger); font-weight:600; font-size:15px; }
+.mc-sw > .mc-row { position:relative; background:var(--surface); touch-action:pan-y; transition:transform .25s var(--ease); }
+.mc-sw > .mc-row.moving { transition:none; }
+
+/* ===== Motion ===== */
+@keyframes mc-spin { to { transform:rotate(360deg); } }
+@keyframes mc-push-in { from { transform:translateX(36%); opacity:0; } }
+@keyframes mc-pop-in { from { transform:translateX(-18%); opacity:0; } }
+@keyframes mc-fade-in { from { opacity:0; transform:translateY(6px); } }
+@keyframes mc-fade-only { from { opacity:0; } }
+@keyframes mc-rise { from { opacity:0; transform:translateY(12px); } }
+@keyframes mc-grow { from { transform:scaleX(0); } }
+@keyframes mc-pill-in { from { transform:scaleX(.3); opacity:0; } }
+@keyframes mc-tick-pop { 0% { transform:scale(.6); } 60% { transform:scale(1.15); } 100% { transform:scale(1); } }
+@keyframes mc-sheet-up { from { transform:translateY(100%); } }
+@keyframes mc-dialog-in { from { transform:translate(-50%, 24px); opacity:0; } }
+.mc-push { animation:mc-push-in var(--dur-screen) var(--ease); }
+.mc-pop { animation:mc-pop-in var(--dur-screen) var(--ease); }
+.mc-fade { animation:mc-fade-in var(--dur-base) var(--ease); }
+.mc-anim .mc-list > li { animation:mc-rise .34s var(--ease) both; animation-delay:calc(var(--i, 0) * var(--stagger)); }
+.mc-anim .mc-stat, .mc-anim .mc-card { animation:mc-rise .36s var(--ease) both; animation-delay:calc(var(--i, 0) * 60ms); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-delay:0ms !important; transition-duration:.01ms !important; } }
+
+/* ===== Print: service dossier ===== */
+#printArea { display:none; }
+@media print {
+  body { padding:0 !important; background:#fff; color:#000; }
+  body > *:not(#printArea) { display:none !important; }
+  #printArea { display:block; font-family:var(--font-sans); font-size:12px; }
+  #printArea h1 { font-size:20px; margin:0 0 4px; }
+  #printArea table { width:100%; border-collapse:collapse; margin-top:12px; }
+  #printArea th, #printArea td { text-align:left; padding:6px 4px; border-bottom:1px solid #ccc; }
+  #printArea td.r, #printArea th.r { text-align:right; }
+}
+</style>
+</head>
+<body>
+<header class="mc-appbar" id="appbar">
+  <button class="mc-iconbtn" id="backBtn" data-act="back" aria-label="Back" hidden></button>
+  <h1 class="mc-appbar-title mc-appbar-small" id="barTitle">MotorLog</h1>
+  <div id="barActions" style="display:flex"></div>
+</header>
+
+<main id="screen" tabindex="-1"></main>
+
+<button class="mc-fab" id="fab" data-act="sheet" data-sheet="fuel" hidden></button>
+
+<nav class="mc-bottomnav" id="nav" aria-label="Main"></nav>
+
+<div id="layers"></div>
+<div id="toastHost" role="status" aria-live="polite"></div>
+<div id="printArea"></div>
+<script type="module">
+// ============================================================
+// MotorLog Pro 5.0 beta — rebuilt on the Mobile Core design system
+// Data model is the same as v4.x; beta keeps its own storage and cloud copy.
+// ============================================================
+const APP_VERSION = '5.0 beta 1';
+const NS = 'motolog_beta_';     // beta storage
+const LIVE = 'motolog_v3_';     // live app storage (read-only here)
+const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+const FIREBASE_DEFAULT = {
+  apiKey: "AIzaSyDMrJ_Vvw13lWBK8oYEGh1dQ05oBstNP-c",
+  authDomain: "motorlog-garage-v3.firebaseapp.com",
+  projectId: "motorlog-garage-v3",
+  storageBucket: "motorlog-garage-v3.firebasestorage.app",
+  messagingSenderId: "1016741923299",
+  appId: "1:1016741923299:web:1a28d7ef3da5bd4746f8d6"
+};
+const CLOUD_DOC = 'garage_state_beta';
+const FIRESTORE_RULES = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /artifacts/{appId}/users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}`;
+
+const PRESETS = {
+  speed400: { makeModel: 'Triumph Speed 400', category: 'bike', tank: 13.0, mileage: 29.5, power: '40 PS @ 8,000', torque: '37.5 Nm @ 6,500' },
+  scrambler400x: { makeModel: 'Triumph Scrambler 400X', category: 'bike', tank: 13.0, mileage: 28.5, power: '40 PS @ 8,000', torque: '37.5 Nm @ 6,500' },
+  himalayan450: { makeModel: 'RE Himalayan 450', category: 'bike', tank: 17.0, mileage: 30.0, power: '40.02 PS @ 8,000', torque: '40 Nm @ 5,500' },
+  duke390: { makeModel: 'KTM Duke 390 Gen-3', category: 'bike', tank: 15.0, mileage: 28.0, power: '46 PS @ 8,500', torque: '39 Nm @ 6,500' },
+  classic350: { makeModel: 'RE Classic 350 Reborn', category: 'bike', tank: 13.0, mileage: 36.2, power: '20.2 bhp @ 6,100', torque: '27 Nm @ 4,000' },
+  ninja500: { makeModel: 'Kawasaki Ninja 500', category: 'bike', tank: 14.0, mileage: 25.0, power: '45 PS @ 9,000', torque: '42.6 Nm @ 6,000' },
+  aerox155: { makeModel: 'Yamaha Aerox 155 Version S', category: 'scooter', tank: 5.5, mileage: 42.0, power: '15 PS @ 8,000', torque: '13.9 Nm @ 6,500' },
+  ntorq125: { makeModel: 'TVS Ntorq 125 Race XP', category: 'scooter', tank: 5.8, mileage: 45.0, power: '10.2 PS @ 7,000', torque: '10.8 Nm @ 5,500' },
+  ather450x: { makeModel: 'Ather 450X Gen 3.1', category: 'scooter', tank: 0, mileage: 150.0, power: '6.4 kW Peak', torque: '26 Nm Instant' },
+  creta2024: { makeModel: 'Hyundai Creta 1.5 Facelift', category: 'car', tank: 50.0, mileage: 17.4, power: '115 PS @ 6,300', torque: '144 Nm @ 4,500' },
+  nexon2024: { makeModel: 'Tata Nexon 1.2 Turbo', category: 'car', tank: 44.0, mileage: 17.0, power: '120 PS @ 5,500', torque: '170 Nm @ 1,750' },
+  rav4: { makeModel: 'Toyota RAV4 Hybrid AWD', category: 'car', tank: 55.0, mileage: 18.5, power: '219 hp Combined', torque: '250 Nm' }
+};
+const SERVICE_TITLES = ['General service', 'Engine oil & filter', 'Chain clean & lube', 'Brake pads', 'Tyre replacement', 'Battery', 'Washing & detailing', 'Accident repair'];
+
+// ---------- Icons (inline stroke SVG) ----------
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  bike: '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h5l4.5 7.5"/><path d="M14 9l-2-4H9"/>',
+  car: '<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/><path d="M5 11h14"/>',
+  scooter: '<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17h7l3-8h3M16 9l-2-4h-2M9 17l2-6h4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .6 3.5 2.3 3.5 5.5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  fuel: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12M4 10h10"/><path d="M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
+  wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
+  receipt: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>',
+  drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  coins: '<circle cx="9" cy="9" r="6"/><path d="M15.5 9.3A6 6 0 1 1 9.3 15.5"/>',
+  route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h8a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h8"/>',
+  shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  send: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  chev: '<path d="m9 6 6 6-6 6"/>',
+  back: '<path d="m15 6-6 6 6 6"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
+  cloud: '<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/>',
+  wifioff: '<path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-2.6-1.9M2 9.5a15 15 0 0 1 4.4-2.8M22 9.5A15 15 0 0 0 11 5"/><path d="M12 20h.01"/>',
+  download: '<path d="M12 4v12M6 10l6 6 6-6M4 20h16"/>',
+  upload: '<path d="M12 16V4M6 10l6-6 6 6M4 20h16"/>',
+  printer: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>',
+  cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+  alert: '<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  logout: '<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  beaker: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 14h10"/>'
+};
+const ic = (name, extra = '') => `<svg class="mc-ico ${extra}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+const catIcon = cat => cat === 'car' ? 'car' : cat === 'scooter' ? 'scooter' : 'bike';
+const typeIcon = t => t === 'fuel' ? 'fuel' : t === 'service' ? 'wrench' : t === 'trip' ? 'map' : 'receipt';
+const TYPE_LABEL = { fuel: 'Fuel', service: 'Service', trip: 'Trip', other: 'Other' };
+
+// ---------- Utilities ----------
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const num = (v, d = 0) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+const fmtInt = n => Math.round(n || 0).toLocaleString('en-IN');
+const fmtNum = (n, dp = 1) => (n || 0).toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+function sym() { return activeProfile()?.currency || '₹'; }
+function money(n, dp) {
+  const v = n || 0;
+  const digits = dp ?? (Math.abs(v) % 1 ? 2 : 0);
+  return esc(sym()) + v.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+function moneyPlain(n) { return sym() + (n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+function fmtDate(iso, opts) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  if (isNaN(d)) return iso;
+  return d.toLocaleDateString('en-IN', opts || { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function daysUntil(iso) {
+  if (!iso) return null;
+  const d = new Date(iso + 'T00:00:00'); const t = new Date(todayISO() + 'T00:00:00');
+  return Math.round((d - t) / 86400000);
+}
+function daysSince(iso) { const d = daysUntil(iso); return d === null ? null : -d; }
+function vibrate(ms = 8) { try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} }
+
+// ---------- State ----------
+let profiles = [], vehicles = [], logs = [];
+let activeProfileId = null, activeVehicleId = null;
+const ui = { tab: 'home', detail: null, histFilter: 'all', histQuery: '', scroll: {}, animate: true, lastVehicle: null };
+let cloud = { status: 'local', user: null, email: '', fb: null, auth: null, db: null, unsub: null, initialDone: false, mods: null };
+
+function key(k) { return NS + k; }
+function readJSON(k, fallback) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch (_) { return fallback; } }
+
+function defaultComponents(cat, odo) {
+  const c = [
+    { id: 'c1', name: 'Engine oil & filter', intervalKm: 5000, intervalDays: 180, lastKm: odo, lastDate: '' },
+    { id: 'c2', name: 'Brake pads & calipers', intervalKm: 8000, intervalDays: 365, lastKm: odo, lastDate: '' }
+  ];
+  if (cat === 'bike') c.unshift({ id: 'c0', name: 'Chain clean & lube', intervalKm: 500, intervalDays: 15, lastKm: odo, lastDate: '' });
+  else if (cat === 'scooter') c.unshift({ id: 'c0', name: 'CVT belt & rollers', intervalKm: 6000, intervalDays: 180, lastKm: odo, lastDate: '' });
+  else if (cat === 'car') c.push({ id: 'c3', name: 'Tyre rotation & balance', intervalKm: 10000, intervalDays: 365, lastKm: odo, lastDate: '' });
+  return c;
+}
+function newProfile(name = 'Primary Rider') {
+  return { id: 'p_default', name, currency: '₹', units: 'metric', phone: '', iceName: '', icePhone: '', createdAt: new Date().toISOString() };
+}
+function vehicleFromPreset(key, profileId, odo = 0) {
+  const p = PRESETS[key];
+  return {
+    id: uid('v_'), profileId, category: p.category, makeModel: p.makeModel, year: new Date().getFullYear(),
+    odometer: odo, tankCapacity: p.tank, claimedMileage: p.mileage, power: p.power, torque: p.torque,
+    insuranceDate: '', pucDate: '', regNumber: '', components: defaultComponents(p.category, odo)
+  };
+}
+function sampleGarage() {
+  profiles = [newProfile()];
+  activeProfileId = profiles[0].id;
+  vehicles = [vehicleFromPreset('speed400', activeProfileId), vehicleFromPreset('himalayan450', activeProfileId)];
+  logs = [];
+  activeVehicleId = vehicles[0].id;
+}
+
+function loadState() {
+  const vs = readJSON(key('vehicles'), null);
+  if (!vs) { sampleGarage(); saveLocal(); return false; }
+  profiles = readJSON(key('profiles'), []) || [];
+  if (!profiles.length) profiles = [newProfile()];
+  vehicles = vs;
+  logs = readJSON(key('logs'), []) || [];
+  activeProfileId = localStorage.getItem(key('active_prof')) || profiles[0].id;
+  activeVehicleId = localStorage.getItem(key('active')) || null;
+  normalize();
+  return true;
+}
+function normalize() {
+  if (!profiles.length) profiles = [newProfile()];
+  if (!profiles.some(p => p.id === activeProfileId)) activeProfileId = profiles[0].id;
+  vehicles.forEach(v => { if (!v.profileId) v.profileId = activeProfileId; if (!Array.isArray(v.components)) v.components = []; });
+  logs.forEach(l => { if (!l.profileId) l.profileId = activeProfileId; });
+  const pv = profileVehicles();
+  if (!pv.some(v => v.id === activeVehicleId)) activeVehicleId = pv[0]?.id || null;
+}
+function saveLocal() {
+  try {
+    localStorage.setItem(key('profiles'), JSON.stringify(profiles));
+    localStorage.setItem(key('vehicles'), JSON.stringify(vehicles));
+    localStorage.setItem(key('logs'), JSON.stringify(logs));
+    localStorage.setItem(key('active_prof'), activeProfileId || '');
+    localStorage.setItem(key('active'), activeVehicleId || '');
+  } catch (e) { toast('Couldn’t save on this device — storage is full.'); }
+}
+function persist() { saveLocal(); pushToCloud(); }
+
+const activeProfile = () => profiles.find(p => p.id === activeProfileId) || profiles[0];
+const profileVehicles = () => vehicles.filter(v => v.profileId === activeProfileId);
+const activeVehicle = () => profileVehicles().find(v => v.id === activeVehicleId) || profileVehicles()[0] || null;
+const vehicleLogs = v => logs.filter(l => l.vehicleId === v.id).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.odometer || 0) - (a.odometer || 0));
+function getFuelRate() { const r = num(localStorage.getItem(key('fuel_rate')), 0) || num(localStorage.getItem('motolog_last_fuel_rate'), 0); return r > 0 ? r : 104.2; }
+
+// ---------- Calculations ----------
+function economySegments(vLogs) {
+  const fills = vLogs.filter(l => l.type === 'fuel' && l.litres > 0 && l.odometer).sort((a, b) => a.odometer - b.odometer);
+  const out = []; let anchor = null; let litres = 0;
+  fills.forEach(f => {
+    const full = f.isFull !== false;
+    if (!anchor) { if (full) anchor = f; return; }
+    litres += f.litres;
+    if (full) {
+      const km = f.odometer - anchor.odometer;
+      if (km > 0 && litres > 0) out.push({ odometer: f.odometer, date: f.date, km, litres, kmpl: km / litres });
+      anchor = f; litres = 0;
+    }
+  });
+  return out;
+}
+function vehicleStats(v) {
+  const vl = logs.filter(l => l.vehicleId === v.id);
+  const seg = economySegments(vl);
+  const km = seg.reduce((s, x) => s + x.km, 0), lit = seg.reduce((s, x) => s + x.litres, 0);
+  const mileage = km > 0 && lit > 0 ? km / lit : null;
+  const spend = vl.reduce((s, l) => s + (l.amount || 0), 0);
+  const cpk = v.odometer > 0 ? spend / v.odometer : 0;
+  const eff = mileage || v.claimedMileage || 0;
+  const range = v.tankCapacity > 0 ? Math.round(Math.max(0, v.tankCapacity - (v.category === 'car' ? 7 : 3)) * eff) : 0;
+  const month = todayISO().slice(0, 7);
+  const monthSpend = vl.filter(l => (l.date || '').startsWith(month)).reduce((s, l) => s + (l.amount || 0), 0);
+  return { seg, mileage, spend, cpk, range, monthSpend };
+}
+function wearStatus(v, c) {
+  const kmUsed = Math.max(0, (v.odometer || 0) - (c.lastKm || 0));
+  const kmPct = c.intervalKm ? Math.round(kmUsed / c.intervalKm * 100) : 0;
+  const dUsed = c.lastDate ? Math.max(0, daysSince(c.lastDate)) : null;
+  const dPct = c.intervalDays && dUsed !== null ? Math.round(dUsed / c.intervalDays * 100) : 0;
+  const pct = Math.max(kmPct, dPct);
+  const tracked = (v.odometer || 0) > 0 || c.lastDate;
+  const level = !tracked ? 'ok' : pct >= 100 ? 'bad' : pct >= 80 ? 'warn' : 'ok';
+  const kmLeft = c.intervalKm ? c.intervalKm - kmUsed : null;
+  const dLeft = c.intervalDays && dUsed !== null ? c.intervalDays - dUsed : null;
+  return { kmUsed, dUsed, pct: Math.min(pct, 100), rawPct: pct, level, kmLeft, dLeft };
+}
+function expiryStatus(iso) {
+  const d = daysUntil(iso);
+  if (d === null) return { label: 'Not set', cls: 'muted', icon: 'info', rank: 0 };
+  if (d < 0) return { label: `Expired ${fmtDate(iso, { day: 'numeric', month: 'short' })}`, cls: 'bad', icon: 'alert', rank: 3 };
+  if (d === 0) return { label: 'Expires today', cls: 'bad', icon: 'alert', rank: 3 };
+  if (d <= 30) return { label: `${d} day${d === 1 ? '' : 's'} left`, cls: 'warn', icon: 'clock', rank: 2 };
+  return { label: `Valid · ${fmtDate(iso, { day: 'numeric', month: 'short', year: 'numeric' })}`, cls: 'ok', icon: 'check', rank: 1 };
+}
+
+// ---------- Natural-language quick log ----------
+function parseQuickLog(text, v) {
+  const lower = text.toLowerCase();
+  const res = { type: 'other', title: text.trim(), odometer: v.odometer || 0, amount: 0, litres: 0 };
+  const costMatch = lower.match(/(?:rs\.?|₹|\$|€|£|inr|usd|eur|gbp)\s*(\d+(?:\.\d+)?)/i) || lower.match(/(\d+(?:\.\d+)?)\s*(?:rs\b|rupees|bucks|dollars|euros|pounds)/i);
+  if (costMatch) res.amount = parseFloat(costMatch[1]);
+  const odoMatch = lower.match(/(?:\bodo(?:meter)?|\bat|@)\s*:?\s*(\d{2,7})/i);
+  if (odoMatch) res.odometer = parseInt(odoMatch[1], 10);
+  if (!costMatch) {
+    const nums = [...lower.matchAll(/\d+(?:\.\d+)?/g)].filter(m => !odoMatch || m.index < odoMatch.index || m.index >= odoMatch.index + odoMatch[0].length);
+    if (nums.length) res.amount = parseFloat(nums[0][0]);
+  }
+  // A readable title: the words without the amount and odometer
+  let words = text.replace(costMatch ? costMatch[0] : /$^/, ' ').replace(odoMatch ? odoMatch[0] : /$^/, ' ');
+  if (!costMatch && res.amount) words = words.replace(String(res.amount), ' ');
+  words = words.replace(/\s+/g, ' ').trim();
+  res.title = words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
+  if (/petrol|fuel|diesel|gas|fill|tank|cng/i.test(lower)) {
+    res.type = 'fuel'; res.title = /partial/.test(lower) ? 'Partial refill' : 'Fuel fill-up';
+    if (res.amount > 0) res.litres = +(res.amount / getFuelRate()).toFixed(2);
+  } else if (/oil|chain|brake|service|filter|lube|tyre|tire|battery|wash|repair/i.test(lower)) {
+    res.type = 'service';
+  } else if (/trip|toll|ride|parking/i.test(lower)) {
+    res.type = 'trip';
+  }
+  if (!res.title) res.title = { fuel: 'Fuel fill-up', service: 'Service', trip: 'Trip expense', other: 'Expense' }[res.type];
+  return res;
+}
+
+// ============================================================
+// SCREENS
+// ============================================================
+const TABS = [
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'history', label: 'History', icon: 'list' },
+  { id: 'garage', label: 'Garage', icon: 'bike' },
+  { id: 'profile', label: 'Profile', icon: 'user' }
+];
+
+function renderNav() {
+  $('#nav').innerHTML = TABS.map(t => `
+    <button class="mc-tab" data-act="tab" data-tab="${t.id}" ${ui.tab === t.id ? 'aria-current="page"' : ''}>
+      <span class="mc-tab-pill">${ic(t.icon)}</span><span>${t.label}</span>
+    </button>`).join('');
+}
+
+function setAppBar(title, { back = false, actions = '' } = {}) {
+  $('#barTitle').textContent = title;
+  const b = $('#backBtn');
+  b.hidden = !back;
+  b.innerHTML = ic('back');
+  $('#barActions').innerHTML = actions;
+}
+function syncDotClass() { return cloud.status === 'synced' ? 'on' : cloud.status === 'error' ? 'err' : ''; }
+function homeActions() {
+  return `<button class="mc-iconbtn danger" data-act="sheet" data-sheet="ice" aria-label="Emergency contact">${ic('cross')}</button>
+    <button class="mc-iconbtn" data-act="tab" data-tab="profile" aria-label="Cloud sync: ${esc(cloud.status)}">${ic('cloud')}<span class="sync-dot ${syncDotClass()}"></span></button>`;
+}
+
+function userIsTyping() {
+  const a = document.activeElement;
+  return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $('#screen').contains(a);
+}
+function softRender() {
+  if (stack.some(s => s.type === 'sheet') || userIsTyping()) { const dot = $('.sync-dot'); if (dot) dot.className = 'sync-dot ' + syncDotClass(); return; }
+  ui.animate = false; render();
+}
+function render(opts = {}) {
+  const screen = $('#screen');
+  const v = activeVehicle();
+  if (v && ui.lastVehicle !== v.id) { ui.animate = true; ui.lastVehicle = v.id; }
+  let html = '';
+  if (ui.detail) html = screenVehicle(ui.detail);
+  else if (ui.tab === 'home') html = screenHome();
+  else if (ui.tab === 'history') html = screenHistory();
+  else if (ui.tab === 'garage') html = screenGarage();
+  else html = screenProfile();
+  screen.innerHTML = html;
+  screen.classList.remove('mc-push', 'mc-pop', 'mc-fade', 'mc-anim');
+  if (opts.motion) { void screen.offsetWidth; screen.classList.add(opts.motion); }
+  if (ui.animate && !RM.matches) { screen.classList.add('mc-anim'); countUps(screen); }
+  ui.animate = false;
+  $$('.mc-list', screen).forEach(list => [...list.children].forEach((li, i) => li.style.setProperty('--i', Math.min(i, 12))));
+  $$('.mc-stat, .mc-card', screen).forEach((el, i) => el.style.setProperty('--i', Math.min(i, 8)));
+  renderNav();
+  // FAB: one-tap fuel log on Home and History
+  const fab = $('#fab');
+  fab.hidden = !!ui.detail || !(ui.tab === 'home' || ui.tab === 'history') || !v;
+  fab.innerHTML = `${ic('fuel')}<span class="mc-fab-label">Log fuel</span>`;
+  fab.setAttribute('aria-label', 'Log fuel');
+  observeTitle();
+}
+
+function countUps(root) {
+  $$('[data-count]', root).forEach(el => {
+    const to = parseFloat(el.dataset.count); const dp = +el.dataset.dp || 0;
+    if (!isFinite(to) || to <= 0) return;
+    const final = el.innerHTML; const t0 = performance.now(), D = 650;
+    const step = t => {
+      const p = Math.min(1, (t - t0) / D); const val = to * (1 - Math.pow(1 - p, 3));
+      if (p < 1) { el.textContent = (el.dataset.prefix || '') + val.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }); requestAnimationFrame(step); }
+      else el.innerHTML = final;
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+let titleObserver = null;
+function observeTitle() {
+  if (titleObserver) titleObserver.disconnect();
+  const lt = $('#screen .mc-largetitle');
+  if (!lt || !('IntersectionObserver' in window)) { document.body.classList.add('mc-collapsed'); return; }
+  document.body.classList.remove('mc-collapsed');
+  titleObserver = new IntersectionObserver(([e]) => document.body.classList.toggle('mc-collapsed', !e.isIntersecting),
+    { rootMargin: `-${56 + (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0)}px 0px 0px 0px` });
+  titleObserver.observe(lt);
+}
+
+function banners() {
+  return `<div class="mc-banner offline-only" role="status">${ic('wifioff')}<span>Offline. Changes are saved on this device and sync when you’re back online.</span></div>
+    <div class="beta-banner">${ic('beaker')}<span><b>Beta ${esc(APP_VERSION)}.</b> Separate from your live MotorLog — nothing here changes it.</span></div>`;
+}
+
+function vehicleChips() {
+  const pv = profileVehicles();
+  if (pv.length < 2) return '';
+  return `<div class="chips" role="group" aria-label="Choose vehicle">${pv.map(v => `
+    <button class="chip" data-act="pickVehicle" data-id="${esc(v.id)}" aria-pressed="${v.id === activeVehicleId}">${ic(catIcon(v.category))}${esc(v.makeModel)}</button>`).join('')}
+    <button class="chip" data-act="sheet" data-sheet="vehicleAdd" aria-label="Add vehicle">${ic('plus')}</button></div>`;
+}
+
+function emptyState(icon, title, text, act, label) {
+  return `<div class="mc-empty"><div class="mc-row-lead">${ic(icon)}</div><div class="card-title">${title}</div><p>${text}</p>${act ? `<button class="mc-btn mc-btn-primary" ${act}>${label}</button>` : ''}</div>`;
+}
+
+// ---------- HOME ----------
+function screenHome() {
+  const v = activeVehicle();
+  setAppBar(v ? v.makeModel : 'MotorLog', { actions: homeActions() });
+  if (!v) return `<h2 class="mc-largetitle">MotorLog</h2>${banners()}${emptyState('bike', 'No vehicles yet', 'Add your bike, scooter or car to start logging.', 'data-act="sheet" data-sheet="vehicleAdd"', 'Add vehicle')}`;
+  const st = vehicleStats(v);
+  const delta = st.mileage ? st.mileage - v.claimedMileage : null;
+  const recent = vehicleLogs(v).slice(0, 4);
+  return `
+    <h2 class="mc-largetitle">${esc(v.makeModel)}</h2>
+    <div class="lt-sub">${esc(v.regNumber || TYPE_CAT[v.category] || 'Vehicle')} · ${esc(activeProfile()?.name || '')}</div>
+    ${vehicleChips()}
+    ${banners()}
+    <h3 class="mc-section-label">Overview</h3>
+    <div class="stat-grid">
+      <button class="mc-stat" data-act="sheet" data-sheet="odo" aria-label="Odometer ${fmtInt(v.odometer)} km. Tap to update">
+        <span class="mc-stat-label">${ic('gauge')}Odometer</span>
+        <span class="mc-stat-value"><span data-count="${v.odometer || 0}">${fmtInt(v.odometer)}</span><small>km</small></span>
+        <span class="mc-stat-delta">Tap to update</span>
+      </button>
+      <div class="mc-stat">
+        <span class="mc-stat-label">${ic('drop')}Mileage</span>
+        <span class="mc-stat-value">${st.mileage ? `<span data-count="${st.mileage.toFixed(1)}" data-dp="1">${fmtNum(st.mileage)}</span>` : '—'}<small>km/L</small></span>
+        <span class="mc-stat-delta ${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${delta === null ? `Factory ${fmtNum(v.claimedMileage)}` : `${delta >= 0 ? '+' : '−'}${fmtNum(Math.abs(delta))} vs factory`}</span>
+      </div>
+      <div class="mc-stat">
+        <span class="mc-stat-label">${ic('coins')}Cost per km</span>
+        <span class="mc-stat-value">${money(st.cpk, 2)}</span>
+        <span class="mc-stat-delta">${money(st.spend)} total</span>
+      </div>
+      <div class="mc-stat">
+        <span class="mc-stat-label">${ic('route')}Range</span>
+        <span class="mc-stat-value">${v.tankCapacity > 0 ? `<span data-count="${st.range}">${fmtInt(st.range)}</span><small>km</small>` : '—'}</span>
+        <span class="mc-stat-delta">${v.tankCapacity > 0 ? `${fmtNum(v.tankCapacity)} L tank, reserve kept` : 'Set a tank size'}</span>
+      </div>
+    </div>
+
+    <h3 class="mc-section-label">Quick log</h3>
+    <div class="pad">
+      <form class="quicklog" data-form="quick" autocomplete="off">
+        <label class="mc-search"><span class="sr-only">Quick log</span>${ic('search')}
+          <input class="mc-input" id="quickInput" name="q" type="text" enterkeyhint="send" placeholder="petrol 500 at 12450" autocapitalize="off"></label>
+        <button type="button" class="mc-iconbtn" data-act="voice" aria-label="Speak a log">${ic('mic')}</button>
+        <button type="submit" class="mc-iconbtn" aria-label="Save quick log" style="background:var(--accent);color:var(--on-accent)">${ic('send')}</button>
+      </form>
+      <div class="ql-preview" id="qlPreview"><span class="mc-hint">Type what you spent, e.g. “chain lube 300” or “fuel ₹950 odo 12600”.</span></div>
+    </div>
+
+    <h3 class="mc-section-label">Add</h3>
+    <ul class="mc-list">
+      ${actionRow('wrench', 'Service & parts', 'Workshop bill, resets maintenance', 'service')}
+      ${actionRow('receipt', 'Bill or receipt', 'Any expense, photo optional', 'bill')}
+      ${actionRow('map', 'Road trip', 'Distance, fuel and tolls', 'trip')}
+    </ul>
+
+    ${dueSection(v)}
+
+    <h3 class="mc-section-label">Fuel economy</h3>
+    <div class="mc-card">${economyChart(v, st)}</div>
+
+    <h3 class="mc-section-label">Recent <button class="mc-btn mc-btn-text" data-act="tab" data-tab="history">See all</button></h3>
+    ${recent.length ? `<ul class="mc-list">${recent.map(logRow).join('')}</ul>` : `<div class="mc-card">${emptyState('fuel', 'Nothing logged yet', 'Log your first fill-up. It takes two full tanks to measure mileage.', 'data-act="sheet" data-sheet="fuel"', 'Log fuel')}</div>`}
+  `;
+}
+const TYPE_CAT = { bike: 'Motorcycle', scooter: 'Scooter', car: 'Car' };
+
+function actionRow(icon, title, sub, sheet) {
+  return `<li><button class="mc-row" data-act="sheet" data-sheet="${sheet}">
+    <span class="mc-row-lead">${ic(icon)}</span>
+    <span class="mc-row-main"><span class="mc-row-title">${title}</span><span class="mc-row-sub">${sub}</span></span>
+    ${ic('chev', 'mc-chev')}</button></li>`;
+}
+
+function dueItems(v) {
+  const items = [];
+  (v.components || []).forEach(c => {
+    const w = wearStatus(v, c);
+    items.push({ rank: w.level === 'bad' ? 3 : w.level === 'warn' ? 2 : 1, html: wearRow(v, c, w) });
+  });
+  [['insurance', 'Insurance', v.insuranceDate], ['puc', 'PUC certificate', v.pucDate]].forEach(([k, label, d]) => {
+    const s = expiryStatus(d);
+    items.push({ rank: s.rank === 0 ? 0.5 : s.rank, html: expiryRow(k, label, s) });
+  });
+  return items.sort((a, b) => b.rank - a.rank);
+}
+function dueSection(v) {
+  const items = dueItems(v);
+  const urgent = items.filter(i => i.rank >= 2).length;
+  return `<h3 class="mc-section-label">Maintenance & papers ${urgent ? `<span class="mc-badge mc-badge-warn">${ic('alert')}${urgent} need attention</span>` : ''}</h3>
+    <ul class="mc-list">${items.slice(0, 5).map(i => i.html).join('')}</ul>
+    ${items.length > 5 ? `<div class="pad" style="margin-top:8px"><button class="mc-btn mc-btn-text" data-act="openVehicle" data-id="${esc(v.id)}">Show all ${items.length}</button></div>` : ''}`;
+}
+function wearRow(v, c, w) {
+  const label = w.level === 'bad' ? 'Overdue' : w.level === 'warn' ? 'Due soon' : 'OK';
+  const badge = w.level === 'bad' ? 'bad' : w.level === 'warn' ? 'warn' : 'ok';
+  const left = [];
+  if (w.kmLeft !== null) left.push(w.kmLeft >= 0 ? `${fmtInt(w.kmLeft)} km left` : `${fmtInt(-w.kmLeft)} km over`);
+  if (w.dLeft !== null) left.push(w.dLeft >= 0 ? `${w.dLeft} days` : `${-w.dLeft} days over`);
+  return `<li><button class="mc-row" data-act="sheet" data-sheet="component" data-arg="${esc(v.id)}|${esc(c.id)}">
+    <span class="mc-row-lead ${w.level === 'ok' ? 'neutral' : ''}">${ic('wrench')}</span>
+    <span class="mc-row-main"><span class="mc-row-title">${esc(c.name)}</span>
+      <span class="mc-row-sub">${left.join(' · ') || `Every ${fmtInt(c.intervalKm)} km`}</span>
+      <span class="meter ${w.level === 'ok' ? '' : w.level}" aria-hidden="true"><span style="width:${Math.max(3, w.pct)}%"></span></span></span>
+    <span class="mc-badge mc-badge-${badge}">${ic(w.level === 'ok' ? 'check' : 'alert')}${label}</span></button></li>`;
+}
+function expiryRow(k, label, s) {
+  return `<li><button class="mc-row" data-act="sheet" data-sheet="docs">
+    <span class="mc-row-lead ${s.cls === 'ok' || s.cls === 'muted' ? 'neutral' : ''}">${ic('shield')}</span>
+    <span class="mc-row-main"><span class="mc-row-title">${label}</span><span class="mc-row-sub">${s.cls === 'muted' ? 'Add the expiry date for a reminder' : 'Expiry date'}</span></span>
+    <span class="mc-badge mc-badge-${s.cls}">${ic(s.icon)}${esc(s.label)}</span></button></li>`;
+}
+
+function logRow(l) {
+  const bits = [fmtDate(l.date, { day: 'numeric', month: 'short' })];
+  if (l.odometer) bits.push(`${fmtInt(l.odometer)} km`);
+  if (l.litres) bits.push(`${fmtNum(l.litres, 2)} L${l.type === 'fuel' && l.isFull === false ? ' partial' : ''}`);
+  return `<li><div class="mc-sw"><span class="mc-swbg" aria-hidden="true">${ic('trash')}Delete</span>
+    <button class="mc-row" data-act="sheet" data-sheet="editLog" data-arg="${esc(l.id)}" data-swipe="${esc(l.id)}">
+      <span class="mc-row-lead ${l.type === 'fuel' ? '' : 'neutral'}">${ic(typeIcon(l.type))}</span>
+      <span class="mc-row-main"><span class="mc-row-title">${esc(l.title || TYPE_LABEL[l.type] || 'Expense')}</span><span class="mc-row-sub">${bits.join(' · ')}</span></span>
+      <span class="mc-row-trail">${money(l.amount)}<small>${TYPE_LABEL[l.type] || 'Other'}</small></span>
+    </button></div></li>`;
+}
+
+function economyChart(v, st) {
+  const seg = st.seg.slice(-10);
+  const head = `<div class="card-head"><div><div class="card-title">${st.mileage ? `${fmtNum(st.mileage)} km/L average` : 'Mileage trend'}</div>
+    <div class="card-sub">Full tank to full tank, against the factory ${fmtNum(v.claimedMileage)} km/L</div></div></div>`;
+  if (seg.length < 2) {
+    return head + `<p class="card-sub" style="margin-top:12px">${seg.length === 1 ? 'One more full-tank fill-up and the trend appears here.' : 'Log two full-tank fill-ups to see your real mileage.'}</p>`;
+  }
+  const W = 320, H = 150, P = { l: 34, r: 10, t: 12, b: 22 };
+  const vals = seg.map(s => s.kmpl).concat([v.claimedMileage || 0]);
+  let min = Math.min(...vals), max = Math.max(...vals);
+  const padY = Math.max(1, (max - min) * 0.2); min = Math.max(0, Math.floor(min - padY)); max = Math.ceil(max + padY);
+  const x = i => P.l + (W - P.l - P.r) * (seg.length === 1 ? 0.5 : i / (seg.length - 1));
+  const y = val => P.t + (H - P.t - P.b) * (1 - (val - min) / (max - min || 1));
+  const pts = seg.map((s, i) => `${x(i).toFixed(1)},${y(s.kmpl).toFixed(1)}`).join(' ');
+  const area = `${P.l},${H - P.b} ${pts} ${x(seg.length - 1).toFixed(1)},${H - P.b}`;
+  const oy = y(v.claimedMileage || 0).toFixed(1);
+  const desc = seg.map(s => `${fmtInt(s.odometer)} km: ${fmtNum(s.kmpl)} km/L`).join('; ');
+  return head + `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mileage per tank. ${esc(desc)}">
+    <line x1="${P.l}" x2="${W - P.r}" y1="${y(max)}" y2="${y(max)}" stroke="var(--border)"/>
+    <line x1="${P.l}" x2="${W - P.r}" y1="${y(min)}" y2="${y(min)}" stroke="var(--border)"/>
+    <text x="${P.l - 6}" y="${y(max) + 4}" text-anchor="end" font-size="11" fill="var(--ink-muted)">${max}</text>
+    <text x="${P.l - 6}" y="${y(min) + 4}" text-anchor="end" font-size="11" fill="var(--ink-muted)">${min}</text>
+    <polygon points="${area}" fill="var(--accent)" opacity=".12"/>
+    <line x1="${P.l}" x2="${W - P.r}" y1="${oy}" y2="${oy}" stroke="var(--ink-muted)" stroke-dasharray="4 4"/>
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${seg.map((s, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(s.kmpl).toFixed(1)}" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>`).join('')}
+    <text x="${P.l}" y="${H - 6}" font-size="11" fill="var(--ink-muted)">${fmtInt(seg[0].odometer)} km</text>
+    <text x="${W - P.r}" y="${H - 6}" text-anchor="end" font-size="11" fill="var(--ink-muted)">${fmtInt(seg[seg.length - 1].odometer)} km</text>
+  </svg>
+  <div class="legend"><span><i></i>Your km/L</span><span><i class="dash"></i>Factory claim</span></div>`;
+}
+
+// ---------- HISTORY ----------
+function screenHistory() {
+  const v = activeVehicle();
+  setAppBar('History', { actions: `<button class="mc-iconbtn" data-act="sheet" data-sheet="dossier" aria-label="Print service history">${ic('printer')}</button>` });
+  if (!v) return `<h2 class="mc-largetitle">History</h2>${emptyState('bike', 'No vehicle', 'Add a vehicle first.', 'data-act="sheet" data-sheet="vehicleAdd"', 'Add vehicle')}`;
+  const { all, groups } = histModel(v);
+  const tot = { fuel: 0, service: 0, trip: 0, other: 0 };
+  all.forEach(l => { tot[tot[l.type] !== undefined ? l.type : 'other'] += l.amount || 0; });
+  const grand = Object.values(tot).reduce((a, b) => a + b, 0);
+  const maxT = Math.max(...Object.values(tot), 1);
+  return `
+    <h2 class="mc-largetitle">History</h2>
+    <div class="lt-sub">${esc(v.makeModel)} · ${all.length} entr${all.length === 1 ? 'y' : 'ies'}</div>
+    ${vehicleChips()}
+    ${grand > 0 ? `<div class="mc-card">
+      <div class="card-head"><div><div class="card-sub">Total spent</div><div class="mc-stat-value" style="margin:0">${money(grand)}</div></div>
+      <div style="text-align:right"><div class="card-sub">This month</div><div class="card-title num">${money(vehicleStats(v).monthSpend)}</div></div></div>
+      <div class="bars">${[['fuel', 'Fuel', ''], ['service', 'Service', 'c2'], ['trip', 'Trips', 'c3'], ['other', 'Other', 'c4']].filter(([k]) => tot[k] > 0).map(([k, label, c]) =>
+        `<div class="bar-row"><span>${label}</span><span><span class="mc-bar ${c}" style="width:${Math.max(2, tot[k] / maxT * 100)}%"></span></span><span class="num" style="font-weight:600">${money(tot[k])}</span></div>`).join('')}</div>
+    </div>` : ''}
+    <div class="pad" style="margin-top:16px">
+      <label class="mc-search"><span class="sr-only">Search history</span>${ic('search')}
+        <input class="mc-input" id="histSearch" type="search" enterkeyhint="search" placeholder="Search title, date or amount" value="${esc(ui.histQuery)}" autocapitalize="off"></label>
+      <div class="mc-seg" role="group" aria-label="Filter" style="margin-top:12px">
+        ${[['all', 'All'], ['fuel', 'Fuel'], ['service', 'Service'], ['trip', 'Trips'], ['other', 'Other']].map(([k, l]) =>
+          `<button data-act="histFilter" data-f="${k}" aria-pressed="${ui.histFilter === k}">${l}</button>`).join('')}
+      </div>
+    </div>
+    <div id="histList">${historyList(groups, all.length)}</div>`;
+}
+const monthName = m => m === 'Undated' ? m : new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+function histModel(v) {
+  const all = vehicleLogs(v);
+  let list = ui.histFilter === 'all' ? all : all.filter(l => (ui.histFilter === 'other' ? !['fuel', 'service', 'trip'].includes(l.type) : l.type === ui.histFilter));
+  const q = ui.histQuery.trim().toLowerCase();
+  if (q) list = list.filter(l => (l.title || '').toLowerCase().includes(q) || (l.date || '').includes(q) || String(l.amount).includes(q) || (l.notes || '').toLowerCase().includes(q));
+  const groups = [];
+  list.forEach(l => {
+    const m = (l.date || '').slice(0, 7) || 'Undated';
+    let g = groups.find(x => x.m === m);
+    if (!g) groups.push(g = { m, items: [], sum: 0 });
+    g.items.push(l); g.sum += l.amount || 0;
+  });
+  return { all, groups };
+}
+function refreshHistList() {
+  const v = activeVehicle(), box = $('#histList'); if (!v || !box) return;
+  const { all, groups } = histModel(v);
+  box.innerHTML = historyList(groups, all.length);
+}
+function historyList(groups, total) {
+  if (!groups.length) {
+    return total ? `<div class="mc-card" style="margin-top:16px">${emptyState('search', 'No matches', 'Try another word or filter.', 'data-act="clearHist"', 'Clear search')}</div>`
+      : `<div class="mc-card" style="margin-top:16px">${emptyState('list', 'No history yet', 'Every fill-up, service and trip you log shows up here.', 'data-act="sheet" data-sheet="fuel"', 'Log fuel')}</div>`;
+  }
+  return groups.map(g => `<h3 class="mc-section-label"><span>${monthName(g.m)}</span><span class="num">${money(g.sum)}</span></h3>
+    <ul class="mc-list">${g.items.map(logRow).join('')}</ul>`).join('') +
+    `<p class="mc-hint pad" style="margin-top:12px;text-align:center">Swipe a row left to delete it. Tap to edit.</p>`;
+}
+
+// ---------- GARAGE ----------
+function screenGarage() {
+  setAppBar('Garage', { actions: `<button class="mc-iconbtn" data-act="sheet" data-sheet="vehicleAdd" aria-label="Add vehicle">${ic('plus')}</button>` });
+  const pv = profileVehicles();
+  return `<h2 class="mc-largetitle">Garage</h2>
+    <div class="lt-sub">${pv.length} vehicle${pv.length === 1 ? '' : 's'} · ${esc(activeProfile()?.name || '')}</div>
+    ${pv.length ? `<ul class="mc-list">${pv.map(v => {
+      const items = dueItems(v); const urgent = items.filter(i => i.rank >= 2).length;
+      return `<li><button class="mc-row" data-act="openVehicle" data-id="${esc(v.id)}">
+        <span class="mc-row-lead ${v.id === activeVehicleId ? '' : 'neutral'}">${ic(catIcon(v.category))}</span>
+        <span class="mc-row-main"><span class="mc-row-title">${esc(v.makeModel)}</span>
+        <span class="mc-row-sub">${esc(v.regNumber || TYPE_CAT[v.category] || '')} · ${fmtInt(v.odometer)} km${v.id === activeVehicleId ? ' · Active' : ''}</span></span>
+        ${urgent ? `<span class="mc-badge mc-badge-warn">${ic('alert')}${urgent}</span>` : ''}
+        ${ic('chev', 'mc-chev')}</button></li>`;
+    }).join('')}</ul>` : `<div class="mc-card">${emptyState('bike', 'Your garage is empty', 'Pick a model or enter your own.', 'data-act="sheet" data-sheet="vehicleAdd"', 'Add vehicle')}</div>`}
+    <div class="pad" style="margin-top:16px"><button class="mc-btn mc-btn-block" data-act="sheet" data-sheet="vehicleAdd">${ic('plus')}Add vehicle</button></div>`;
+}
+
+function screenVehicle(id) {
+  const v = vehicles.find(x => x.id === id);
+  if (!v) { ui.detail = null; return screenGarage(); }
+  setAppBar(v.makeModel, { back: true, actions: `<button class="mc-iconbtn" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}" aria-label="Edit vehicle">${ic('edit')}</button>` });
+  const st = vehicleStats(v);
+  const spec = (label, val) => `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">${label}</span></span><span class="mc-row-trail">${val}</span></div></li>`;
+  return `<h2 class="mc-largetitle">${esc(v.makeModel)}</h2>
+    <div class="lt-sub">${esc(TYPE_CAT[v.category] || 'Vehicle')}${v.regNumber ? ' · ' + esc(v.regNumber) : ''}</div>
+    ${v.id !== activeVehicleId ? `<div class="pad" style="margin-bottom:8px"><button class="mc-btn mc-btn-primary mc-btn-block" data-act="pickVehicle" data-id="${esc(v.id)}" data-home="1">Make this the active vehicle</button></div>` : ''}
+    <h3 class="mc-section-label">Details</h3>
+    <ul class="mc-list">
+      ${spec('Odometer', `${fmtInt(v.odometer)} km`)}
+      ${spec('Real mileage', st.mileage ? `${fmtNum(st.mileage)} km/L` : 'Not enough data')}
+      ${spec('Factory mileage', `${fmtNum(v.claimedMileage)} km/L`)}
+      ${spec('Tank', v.tankCapacity > 0 ? `${fmtNum(v.tankCapacity)} L` : 'Electric / not set')}
+      ${v.power ? spec('Power', esc(v.power)) : ''}
+      ${v.torque ? spec('Torque', esc(v.torque)) : ''}
+      ${spec('Total spent', money(st.spend))}
+    </ul>
+    <h3 class="mc-section-label">Maintenance <button class="mc-btn mc-btn-text" data-act="sheet" data-sheet="component" data-arg="${esc(v.id)}|">Add item</button></h3>
+    ${(v.components || []).length ? `<ul class="mc-list">${v.components.map(c => wearRow(v, c, wearStatus(v, c))).join('')}</ul>` : `<div class="mc-card"><p class="card-sub">No maintenance items. Add one to get reminders by distance or time.</p></div>`}
+    <h3 class="mc-section-label">Papers</h3>
+    <ul class="mc-list">${expiryRow('insurance', 'Insurance', expiryStatus(v.insuranceDate))}${expiryRow('puc', 'PUC certificate', expiryStatus(v.pucDate))}</ul>
+    <div class="pad" style="margin-top:24px;display:flex;flex-direction:column;gap:8px">
+      <button class="mc-btn mc-btn-block" data-act="sheet" data-sheet="vehicleForm" data-arg="${esc(v.id)}">${ic('edit')}Edit details</button>
+      <button class="mc-btn mc-btn-text danger mc-btn-block" data-act="deleteVehicle" data-id="${esc(v.id)}">${ic('trash')}Delete vehicle</button>
+    </div>`;
+}
+
+// ---------- PROFILE ----------
+function screenProfile() {
+  const p = activeProfile();
+  setAppBar('Profile');
+  const theme = localStorage.getItem(key('theme')) || 'system';
+  const statusText = { local: 'Not signed in — data stays on this phone', syncing: 'Syncing…', synced: `Synced as ${cloud.email}`, error: 'Sync problem — tap for details', offline: 'Cloud unavailable offline' }[cloud.status] || '';
+  const liveHas = !!localStorage.getItem(LIVE + 'vehicles');
+  return `<h2 class="mc-largetitle">Profile</h2>
+    <ul class="mc-list">
+      <li><button class="mc-row" data-act="sheet" data-sheet="profileForm" data-arg="${esc(p.id)}">
+        <span class="mc-row-lead">${ic('user')}</span>
+        <span class="mc-row-main"><span class="mc-row-title">${esc(p.name)}</span><span class="mc-row-sub">${esc(p.phone || 'Add your phone number')} · ${esc(p.currency || '₹')}</span></span>
+        ${ic('chev', 'mc-chev')}</button></li>
+      <li><button class="mc-row" data-act="sheet" data-sheet="ice">
+        <span class="mc-row-lead danger">${ic('cross')}</span>
+        <span class="mc-row-main"><span class="mc-row-title">Emergency contact</span><span class="mc-row-sub">${p.icePhone ? esc(`${p.iceName || 'Contact'} · ${p.icePhone}`) : 'Not set — add one for roadside help'}</span></span>
+        ${ic('chev', 'mc-chev')}</button></li>
+    </ul>
+
+    <h3 class="mc-section-label">Riders <button class="mc-btn mc-btn-text" data-act="sheet" data-sheet="profileForm" data-arg="">Add rider</button></h3>
+    <ul class="mc-list">${profiles.map(x => `<li><button class="mc-row" data-act="switchProfile" data-id="${esc(x.id)}" aria-pressed="${x.id === activeProfileId}">
+      <span class="mc-row-lead ${x.id === activeProfileId ? '' : 'neutral'}">${ic(x.id === activeProfileId ? 'check' : 'user')}</span>
+      <span class="mc-row-main"><span class="mc-row-title">${esc(x.name)}</span><span class="mc-row-sub">${vehicles.filter(v => v.profileId === x.id).length} vehicles${x.id === activeProfileId ? ' · Active' : ''}</span></span>
+    </button></li>`).join('')}</ul>
+
+    <h3 class="mc-section-label">Cloud sync</h3>
+    <ul class="mc-list">
+      <li><button class="mc-row" data-act="sheet" data-sheet="${cloud.user ? 'account' : 'signIn'}">
+        <span class="mc-row-lead ${cloud.status === 'synced' ? '' : 'neutral'}">${ic('cloud')}</span>
+        <span class="mc-row-main"><span class="mc-row-title">${cloud.user ? 'Account' : 'Sign in to sync'}</span><span class="mc-row-sub">${esc(statusText)}</span></span>
+        ${ic('chev', 'mc-chev')}</button></li>
+    </ul>
+
+    <h3 class="mc-section-label">Preferences</h3>
+    <div class="mc-card">
+      <span class="mc-label">Appearance</span>
+      <div class="mc-seg" role="group" aria-label="Appearance">
+        ${[['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-act="theme" data-theme="${k}" aria-pressed="${theme === k}">${l}</button>`).join('')}
+      </div>
+      <label class="mc-field" style="margin:16px 0 0"><span class="mc-label">Fuel price per litre</span>
+        <span class="mc-input-affix"><span>${esc(p.currency || '₹')}</span><input class="mc-input" id="prefRate" type="text" inputmode="decimal" enterkeyhint="done" value="${getFuelRate()}"></span>
+        <span class="mc-help">Used to work out litres from what you paid.</span></label>
+    </div>
+
+    <h3 class="mc-section-label">Your data</h3>
+    <ul class="mc-list">
+      ${liveHas ? actionRowAct('copy', 'Copy data from MotorLog', 'Bring your live garage into the beta to test with', 'copyLive') : ''}
+      ${actionRowAct('download', 'Export backup', 'Save everything as a .json file', 'export')}
+      ${actionRowAct('upload', 'Import backup', 'Restore from a MotorLog .json file', 'import')}
+      ${actionRowAct('printer', 'Service history PDF', 'Print or save the active vehicle’s history', 'dossier')}
+      ${actionRowAct('refresh', 'Reset beta', 'Clear beta data and start again', 'resetBeta')}
+    </ul>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+
+    <h3 class="mc-section-label">About</h3>
+    <div class="mc-card">
+      <div class="card-head"><div><div class="card-title">MotorLog Pro</div><div class="card-sub">Version ${esc(APP_VERSION)} · Mobile Core</div></div>
+      <img src="../icons/icon.svg" alt="" width="44" height="44" style="border-radius:10px"></div>
+      <p class="card-sub" style="margin-top:12px">Created by Sameer Sanjay Patwardhan for riders, tourers and commuters.</p>
+      <a class="mc-btn mc-btn-text" style="padding:0;margin-top:8px" href="../">Open the live app</a>
+    </div>`;
+}
+function actionRowAct(icon, title, sub, act) {
+  return `<li><button class="mc-row" data-act="${act}">
+    <span class="mc-row-lead neutral">${ic(icon)}</span>
+    <span class="mc-row-main"><span class="mc-row-title">${title}</span><span class="mc-row-sub">${sub}</span></span>
+    ${ic('chev', 'mc-chev')}</button></li>`;
+}
+
+// ============================================================
+// NAVIGATION STACK (sheets + pushed screens share browser history,
+// so Android Back and iOS swipe-back close the top layer)
+// ============================================================
+const stack = [];           // { type: 'sheet'|'detail', layer?, dirty, force }
+let pendingTab = null;
+
+function pushEntry(entry) { stack.push(entry); history.pushState({ mcDepth: stack.length }, ''); }
+function goBack(n = 1) { if (stack.length) history.go(-Math.min(n, stack.length)); }
+
+window.addEventListener('popstate', e => {
+  const target = (e.state && e.state.mcDepth) || 0;
+  while (stack.length > target) {
+    const top = stack[stack.length - 1];
+    if (top.type === 'sheet' && top.dirty && !top.force && stack.length - target === 1) {
+      history.pushState({ mcDepth: stack.length }, '');     // stay put; ask first
+      askDiscard(top);
+      return;
+    }
+    stack.pop();
+    if (top.type === 'sheet') removeLayer(top);
+    else { ui.detail = null; render({ motion: 'mc-pop' }); restoreScroll(); }
+  }
+  if (pendingTab) { const t = pendingTab; pendingTab = null; switchTab(t); }
+});
+
+function askDiscard(entry) {
+  openSheet('confirm', {
+    title: 'Discard changes?', text: 'What you typed in this form will be lost.',
+    ok: 'Discard', cancel: 'Keep editing', danger: true,
+    onOk: () => { entry.force = true; goBack(2); }
+  });
+}
+
+function switchTab(tab) {
+  if (stack.length) { stack.forEach(s => s.force = true); pendingTab = tab; goBack(stack.length); return; }
+  ui.scroll[ui.tab] = window.scrollY;
+  const changed = ui.tab !== tab;
+  ui.tab = tab;
+  if (changed) ui.animate = true;
+  try { history.replaceState({ mcDepth: 0 }, '', '#' + tab); } catch (_) {}
+  render({ motion: changed ? 'mc-fade' : null });
+  restoreScroll();
+  if (!changed) window.scrollTo({ top: 0, behavior: RM.matches ? 'auto' : 'smooth' });
+}
+function restoreScroll() {
+  const y = ui.detail ? 0 : (ui.scroll[ui.tab] || 0);
+  requestAnimationFrame(() => window.scrollTo(0, y));
+}
+function openVehicle(id) {
+  ui.scroll[ui.tab] = window.scrollY;
+  ui.detail = id;
+  pushEntry({ type: 'detail' });
+  render({ motion: 'mc-push' });
+  window.scrollTo(0, 0);
+}
+
+// ============================================================
+// SHEETS
+// ============================================================
+function openSheet(name, arg, { replace = false } = {}) {
+  const def = SHEETS[name] && SHEETS[name](arg);
+  if (!def) return;
+  if (replace) {
+    const top = stack[stack.length - 1];
+    if (top && top.type === 'sheet') { stack.pop(); removeLayer(top, true); }
+  }
+  const layer = document.createElement('div');
+  layer.className = 'layer';
+  const titleId = uid('t');
+  layer.innerHTML = `<div class="mc-scrim" data-act="scrim"></div>
+    <section class="mc-sheet ${def.actions ? '' : 'sheet-noaction'}" role="dialog" aria-modal="true" aria-labelledby="${titleId}">
+      <div class="sheet-top"><div class="mc-grabber" aria-hidden="true"></div>
+        <div class="mc-sheet-head"><h2 class="mc-sheet-title" id="${titleId}">${def.title}</h2>
+        <button class="mc-iconbtn" data-act="closeSheet" aria-label="Close">${ic('x')}</button></div></div>
+      <div class="sheet-body">${def.body}</div>
+      ${def.actions ? `<div class="mc-actionbar">${def.actions}</div>` : ''}
+    </section>`;
+  $('#layers').appendChild(layer);
+  const entry = { type: 'sheet', layer, dirty: false, force: false, name, arg };
+  layer._entry = entry;
+  if (replace && stack.length) { stack.push(entry); history.replaceState({ mcDepth: stack.length }, ''); }
+  else pushEntry(entry);
+  document.body.style.overflow = 'hidden';
+  if (def.form !== false) layer.addEventListener('input', () => { entry.dirty = true; });
+  initSheetDrag(layer);
+  enhanceFields(layer);
+  if (def.onOpen) def.onOpen(layer);
+  const focusEl = $('[autofocus]', layer) || $('.mc-sheet', layer);
+  if (focusEl && focusEl.focus) setTimeout(() => focusEl.focus({ preventScroll: true }), 50);
+  return layer;
+}
+function removeLayer(entry, instant) {
+  const layer = entry.layer;
+  if (!layer) return;
+  if (instant || RM.matches) layer.remove();
+  else { layer.classList.add('closing'); setTimeout(() => layer.remove(), 260); }
+  if (!stack.some(s => s.type === 'sheet')) document.body.style.overflow = '';
+}
+function closeTopSheet(force = false) {
+  const top = stack[stack.length - 1];
+  if (top && force) top.force = true;
+  goBack(1);
+}
+function topLayer() { const t = stack[stack.length - 1]; return t && t.type === 'sheet' ? t.layer : null; }
+
+function initSheetDrag(layer) {
+  const sheet = $('.mc-sheet', layer), handle = $('.sheet-top', layer);
+  let d = null;
+  handle.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || window.innerWidth >= 640) return;
+    d = { y: e.clientY, dy: 0 }; sheet.classList.add('drag'); handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!d) return; d.dy = Math.max(0, e.clientY - d.y);
+    sheet.style.transform = `translateY(${d.dy}px)`;
+  });
+  const end = () => {
+    if (!d) return; const dy = d.dy; d = null;
+    sheet.classList.remove('drag'); sheet.style.transform = '';
+    if (dy > 110) closeTopSheet();
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+}
+
+// ---------- Field helpers ----------
+function field(label, input, help = '', id = '') {
+  return `<label class="mc-field" ${id ? `id="f_${id}"` : ''}><span class="mc-label">${label}</span>${input}${help ? `<span class="mc-help">${help}</span>` : ''}</label>`;
+}
+function inputHTML(name, { type = 'text', value = '', mode = '', placeholder = '', req = false, extra = '' } = {}) {
+  const im = mode ? `inputmode="${mode}"` : '';
+  return `<input class="mc-input" name="${name}" type="${type}" ${im} value="${esc(value)}" placeholder="${esc(placeholder)}" ${req ? 'required' : ''} ${extra}>`;
+}
+const moneyInput = (name, value = '', extra = '') => `<span class="mc-input-affix"><span>${esc(sym())}</span>${inputHTML(name, { mode: 'decimal', value, placeholder: '0', extra })}</span>`;
+const kmInput = (name, value = '', extra = '') => `<span class="mc-input-affix suffix"><span>km</span>${inputHTML(name, { mode: 'numeric', value, extra })}</span>`;
+function enhanceFields(root) {
+  $$('input', root).forEach(i => { if (!i.hasAttribute('enterkeyhint') && i.type !== 'checkbox') i.setAttribute('enterkeyhint', 'next'); });
+  $$('[data-autosum]', root).forEach(form => form.addEventListener('input', () => autosum(form)));
+  $$('[data-autosum]', root).forEach(autosum);
+}
+function autosum(form) {
+  const kind = form.dataset.autosum, out = $('[data-sum]', form);
+  if (!out) return;
+  const f = n => num(form.elements[n]?.value);
+  if (kind === 'fuel') { const r = f('rate') || getFuelRate(); out.textContent = f('amount') > 0 ? `${fmtNum(f('amount') / r, 2)} litres` : '— litres'; }
+  if (kind === 'service') out.textContent = moneyPlain(f('parts') + f('labour'));
+  if (kind === 'trip') { const dist = f('end') - f('start'); out.textContent = `${dist > 0 ? fmtInt(dist) : 0} km · ${moneyPlain(f('fuel') + f('other'))}`; }
+}
+function setError(form, name, msg) {
+  const el = form.elements[name]; if (!el) return;
+  const wrap = el.closest('.mc-field'); if (!wrap) return;
+  wrap.classList.add('mc-field-error');
+  let help = $('.mc-help', wrap);
+  if (!help) { help = document.createElement('span'); help.className = 'mc-help'; wrap.appendChild(help); }
+  help.dataset.orig = help.dataset.orig ?? help.textContent;
+  help.textContent = msg;
+  el.setAttribute('aria-invalid', 'true');
+}
+function clearErrors(form) {
+  $$('.mc-field-error', form).forEach(w => { w.classList.remove('mc-field-error'); const h = $('.mc-help', w); if (h && h.dataset.orig !== undefined) h.textContent = h.dataset.orig; });
+  $$('[aria-invalid]', form).forEach(el => el.removeAttribute('aria-invalid'));
+}
+function saveBar(formId, label = 'Save') {
+  return `<button class="mc-btn" type="button" data-act="closeSheet">Cancel</button><button class="mc-btn mc-btn-primary" type="submit" form="${formId}">${label}</button>`;
+}
+
+// ---------- Sheet definitions ----------
+const SHEETS = {
+  fuel() {
+    const v = activeVehicle(); if (!v) return null;
+    return {
+      title: 'Log fuel',
+      body: `<form id="fFuel" data-form="fuel" data-autosum="fuel" novalidate>
+        <div class="summary-pill"><span>${esc(v.makeModel)}</span><span data-sum class="num">— litres</span></div>
+        ${field('Amount paid', moneyInput('amount', '', 'autofocus'))}
+        <div class="field-row">
+          ${field('Odometer', kmInput('odo', v.odometer || ''))}
+          ${field('Price per litre', moneyInput('rate', getFuelRate()))}
+        </div>
+        ${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}
+        <label class="check-row"><input type="checkbox" name="full" checked> Filled the tank to full</label>
+        <p class="mc-hint">Full tanks are used to measure your real mileage. Partial fills are added to the next full one.</p>
+      </form>`,
+      actions: saveBar('fFuel', 'Save fill-up')
+    };
+  },
+  service() {
+    const v = activeVehicle(); if (!v) return null;
+    return {
+      title: 'Service & parts',
+      body: `<form id="fService" data-form="service" data-autosum="service" novalidate>
+        ${field('What was done', `<input class="mc-input" name="title" list="svcTitles" placeholder="General service" autocapitalize="sentences" autofocus><datalist id="svcTitles">${SERVICE_TITLES.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`)}
+        <div class="field-row">${field('Parts', moneyInput('parts'))}${field('Labour', moneyInput('labour'))}</div>
+        <div class="summary-pill"><span>Total</span><span data-sum class="num">${moneyPlain(0)}</span></div>
+        <div class="field-row">${field('Odometer', kmInput('odo', v.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}</div>
+        ${(v.components || []).length ? `<span class="mc-label">Also mark as done</span><div class="check-list">${v.components.map(c => `<label class="check-row"><input type="checkbox" name="comp" value="${esc(c.id)}"> ${esc(c.name)}</label>`).join('')}</div>` : ''}
+        ${field('Notes', inputHTML('notes', { placeholder: 'Workshop, part numbers… (optional)' }))}
+      </form>`,
+      actions: saveBar('fService')
+    };
+  },
+  bill() {
+    const v = activeVehicle(); if (!v) return null;
+    return {
+      title: 'Bill or receipt',
+      body: `<form id="fBill" data-form="bill" novalidate>
+        <label class="photo-pick" id="photoPick"><input type="file" accept="image/*" capture="environment" hidden data-photo>
+          <span class="mc-row-lead neutral">${ic('camera')}</span><span class="mc-row-main"><span class="mc-row-title" style="font-size:16px">Photo (optional)</span><span class="mc-row-sub" style="white-space:normal">For reference while you type. It isn’t saved.</span></span></label>
+        <span class="mc-label">Type</span>
+        <div class="mc-seg" role="group" aria-label="Type" style="margin-bottom:16px">${['fuel', 'service', 'trip', 'other'].map((t, i) => `<button type="button" data-act="segPick" data-name="type" data-val="${t}" aria-pressed="${i === 3}">${TYPE_LABEL[t]}</button>`).join('')}</div>
+        <input type="hidden" name="type" value="other">
+        ${field('Description', inputHTML('title', { placeholder: 'Parking, toll, helmet…', extra: 'autocapitalize="sentences"' }))}
+        ${field('Amount', moneyInput('amount'))}
+        <div class="field-row">${field('Odometer', kmInput('odo', v.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}</div>
+      </form>`,
+      actions: saveBar('fBill'),
+      onOpen(layer) {
+        $('[data-photo]', layer).addEventListener('change', e => {
+          const file = e.target.files[0]; if (!file) return;
+          const r = new FileReader();
+          r.onload = ev => { const pick = $('#photoPick', layer); const lead = $('.mc-row-lead', pick); lead.outerHTML = `<img src="${ev.target.result}" alt="Bill photo">`; };
+          r.readAsDataURL(file);
+        });
+      }
+    };
+  },
+  trip() {
+    const v = activeVehicle(); if (!v) return null;
+    return {
+      title: 'Road trip',
+      body: `<form id="fTrip" data-form="trip" data-autosum="trip" novalidate>
+        ${field('Trip name', inputHTML('name', { placeholder: 'Pune to Lonavala', extra: 'autocapitalize="words" autofocus' }))}
+        <div class="field-row">${field('Start odometer', kmInput('start', v.odometer || ''))}${field('End odometer', kmInput('end'))}</div>
+        <div class="field-row">${field('Fuel cost', moneyInput('fuel'))}${field('Tolls & other', moneyInput('other'))}</div>
+        <div class="summary-pill"><span>Trip</span><span data-sum class="num">0 km</span></div>
+        ${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}
+      </form>`,
+      actions: saveBar('fTrip')
+    };
+  },
+  odo() {
+    const v = activeVehicle(); if (!v) return null;
+    return {
+      title: 'Update odometer',
+      body: `<form id="fOdo" data-form="odo" novalidate>
+        ${field('Current reading', kmInput('odo', v.odometer || '', 'autofocus enterkeyhint="done"'), `Last saved: ${fmtInt(v.odometer)} km`)}
+      </form>`,
+      actions: saveBar('fOdo')
+    };
+  },
+  docs() {
+    const v = activeVehicle(); if (!v) return null;
+    return {
+      title: 'Papers & expiry dates',
+      body: `<form id="fDocs" data-form="docs" novalidate>
+        ${field('Registration number', inputHTML('reg', { value: v.regNumber || '', placeholder: 'MH 12 AB 1234', extra: 'autocapitalize="characters" autocomplete="off"' }))}
+        ${field('Insurance expires', inputHTML('ins', { type: 'date', value: v.insuranceDate || '' }))}
+        ${field('PUC expires', inputHTML('puc', { type: 'date', value: v.pucDate || '' }))}
+        ${(v.insuranceDate || v.pucDate) ? `<span class="mc-label">Add a reminder to your calendar</span><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          ${v.insuranceDate ? `<button type="button" class="mc-btn mc-btn-sm" data-act="ics" data-kind="insurance">${ic('calendar')}Insurance</button>` : ''}
+          ${v.pucDate ? `<button type="button" class="mc-btn mc-btn-sm" data-act="ics" data-kind="puc">${ic('calendar')}PUC</button>` : ''}</div>` : ''}
+      </form>`,
+      actions: saveBar('fDocs')
+    };
+  },
+  editLog(id) {
+    const l = logs.find(x => x.id === id); if (!l) return null;
+    return {
+      title: `Edit ${TYPE_LABEL[l.type] ? TYPE_LABEL[l.type].toLowerCase() : 'entry'}`,
+      body: `<form id="fEditLog" data-form="editLog" data-id="${esc(l.id)}" novalidate>
+        ${field('Description', inputHTML('title', { value: l.title || '', extra: 'autocapitalize="sentences"' }))}
+        ${field('Amount', moneyInput('amount', l.amount ?? ''))}
+        <div class="field-row">${field('Odometer', kmInput('odo', l.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: l.date || todayISO() }))}</div>
+        ${l.type === 'fuel' ? `${field('Litres', `<span class="mc-input-affix suffix"><span>L</span>${inputHTML('litres', { mode: 'decimal', value: l.litres || '' })}</span>`)}
+          <label class="check-row"><input type="checkbox" name="full" ${l.isFull !== false ? 'checked' : ''}> Full tank</label>` : ''}
+        ${l.type === 'service' && (l.partsCost || l.laborCost) ? `<p class="mc-hint">Parts ${moneyPlain(l.partsCost || 0)} · Labour ${moneyPlain(l.laborCost || 0)}</p>` : ''}
+        ${l.notes ? `<p class="mc-hint" style="margin-top:8px">Notes: ${esc(l.notes)}</p>` : ''}
+      </form>`,
+      actions: `<button class="mc-btn mc-btn-text danger" type="button" data-act="deleteLog" data-id="${esc(l.id)}" style="flex:0 0 auto">${ic('trash')}Delete</button><button class="mc-btn mc-btn-primary" type="submit" form="fEditLog">Save</button>`
+    };
+  },
+  vehicleAdd(cat) {
+    cat = cat || 'bike';
+    const list = Object.entries(PRESETS).filter(([, p]) => p.category === cat);
+    return {
+      title: 'Add vehicle', form: false,
+      body: `<div class="mc-seg" role="group" aria-label="Type" style="margin-bottom:16px">
+          ${[['bike', 'Motorcycle'], ['scooter', 'Scooter'], ['car', 'Car']].map(([k, l]) => `<button data-act="presetCat" data-cat="${k}" aria-pressed="${k === cat}">${l}</button>`).join('')}</div>
+        <ul class="mc-list">${list.map(([k, p]) => `<li><button class="mc-row" data-act="addPreset" data-key="${k}">
+          <span class="mc-row-lead neutral">${ic(catIcon(p.category))}</span>
+          <span class="mc-row-main"><span class="mc-row-title">${esc(p.makeModel)}</span><span class="mc-row-sub">${p.tank ? fmtNum(p.tank) + ' L tank · ' : ''}${fmtNum(p.mileage)} km/L claimed</span></span>
+          ${ic('plus', 'mc-chev')}</button></li>`).join('')}</ul>
+        <button class="mc-btn mc-btn-block" style="margin-top:16px" data-act="sheetSwap" data-sheet="vehicleForm" data-arg="new:${cat}">${ic('edit')}Enter details myself</button>`
+    };
+  },
+  vehicleForm(arg) {
+    const isNew = !arg || arg.startsWith('new');
+    const v = isNew ? { category: (arg || 'new:bike').split(':')[1] || 'bike', makeModel: '', odometer: '', tankCapacity: '', claimedMileage: '', power: '', torque: '', regNumber: '' } : vehicles.find(x => x.id === arg);
+    if (!v) return null;
+    return {
+      title: isNew ? 'New vehicle' : 'Edit vehicle',
+      body: `<form id="fVehicle" data-form="vehicle" data-id="${isNew ? '' : esc(v.id)}" novalidate>
+        ${field('Make and model', inputHTML('name', { value: v.makeModel, placeholder: 'Royal Enfield Hunter 350', extra: 'autocapitalize="words" autofocus' }))}
+        ${field('Type', `<select class="mc-input" name="cat">${[['bike', 'Motorcycle'], ['scooter', 'Scooter'], ['car', 'Car']].map(([k, l]) => `<option value="${k}" ${v.category === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${field('Registration number', inputHTML('reg', { value: v.regNumber || '', placeholder: 'Optional', extra: 'autocapitalize="characters" autocomplete="off"' }))}
+        ${field('Odometer', kmInput('odo', v.odometer))}
+        <div class="field-row">
+          ${field('Tank size', `<span class="mc-input-affix suffix"><span>L</span>${inputHTML('tank', { mode: 'decimal', value: v.tankCapacity })}</span>`, '0 for electric')}
+          ${field('Factory mileage', `<span class="mc-input-affix suffix"><span>km/L</span>${inputHTML('mileage', { mode: 'decimal', value: v.claimedMileage })}</span>`)}
+        </div>
+        <div class="field-row">${field('Power', inputHTML('power', { value: v.power || '', placeholder: 'Optional' }))}${field('Torque', inputHTML('torque', { value: v.torque || '', placeholder: 'Optional' }))}</div>
+      </form>`,
+      actions: saveBar('fVehicle', isNew ? 'Add vehicle' : 'Save')
+    };
+  },
+  component(arg) {
+    const [vid, cid] = String(arg).split('|');
+    const v = vehicles.find(x => x.id === vid); if (!v) return null;
+    const c = cid ? (v.components || []).find(x => x.id === cid) : null;
+    const w = c ? wearStatus(v, c) : null;
+    return {
+      title: c ? esc(c.name) : 'New maintenance item',
+      body: `${c ? `<div class="mc-card" style="margin-bottom:16px">
+          <div class="card-sub">Since last done</div>
+          <div class="card-title num">${fmtInt(w.kmUsed)} km${w.dUsed !== null ? ` · ${w.dUsed} days` : ''}</div>
+          <span class="meter ${w.level === 'ok' ? '' : w.level}" style="display:block"><span style="width:${Math.max(3, w.pct)}%"></span></span>
+          <div class="card-sub" style="margin-top:8px">Last done ${c.lastDate ? fmtDate(c.lastDate) : 'not recorded'} at ${fmtInt(c.lastKm)} km</div>
+          <button class="mc-btn mc-btn-primary mc-btn-block" style="margin-top:12px" data-act="wearDone" data-arg="${esc(v.id)}|${esc(c.id)}">${ic('check')}Mark done today</button>
+        </div>` : ''}
+        <form id="fComp" data-form="component" data-vid="${esc(v.id)}" data-cid="${c ? esc(c.id) : ''}" novalidate>
+          ${field('Name', inputHTML('name', { value: c?.name || '', placeholder: 'Coolant change', extra: `autocapitalize="sentences" ${c ? '' : 'autofocus'}` }))}
+          <div class="field-row">${field('Every', kmInput('km', c?.intervalKm || ''))}${field('Or every', `<span class="mc-input-affix suffix"><span>days</span>${inputHTML('days', { mode: 'numeric', value: c?.intervalDays || '' })}</span>`)}</div>
+          <p class="mc-hint">Whichever comes first. Leave days empty to track distance only.</p>
+        </form>`,
+      actions: c ? `<button class="mc-btn mc-btn-text danger" type="button" data-act="deleteComp" data-arg="${esc(v.id)}|${esc(c.id)}" style="flex:0 0 auto">${ic('trash')}Remove</button><button class="mc-btn mc-btn-primary" type="submit" form="fComp">Save</button>` : saveBar('fComp', 'Add item')
+    };
+  },
+  profileForm(id) {
+    const p = id ? profiles.find(x => x.id === id) : null;
+    const cur = p?.currency || '₹';
+    return {
+      title: p ? 'Edit rider' : 'New rider',
+      body: `<form id="fProfile" data-form="profile" data-id="${p ? esc(p.id) : ''}" novalidate>
+        ${field('Name', inputHTML('name', { value: p?.name || '', extra: `autocapitalize="words" autocomplete="${p ? 'name' : 'off'}" ${p ? '' : 'autofocus'}` }))}
+        ${field('Currency', `<select class="mc-input" name="currency">${[['₹', '₹ Indian rupee'], ['$', '$ US dollar'], ['€', '€ Euro'], ['£', '£ British pound'], ['AED ', 'AED UAE dirham']].map(([k, l]) => `<option value="${esc(k)}" ${cur === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${field('Your phone', inputHTML('phone', { type: 'tel', value: p?.phone || '', placeholder: 'Optional', extra: 'autocomplete="tel"' }))}
+        <h3 class="mc-section-label" style="padding-left:0;padding-top:8px">Emergency contact</h3>
+        ${field('Contact name', inputHTML('iceName', { value: p?.iceName || '', placeholder: 'Who to call', extra: 'autocapitalize="words" autocomplete="off"' }))}
+        ${field('Contact phone', inputHTML('icePhone', { type: 'tel', value: p?.icePhone || '', extra: 'autocomplete="off"' }), 'Shown on the emergency card on Home.')}
+      </form>`,
+      actions: p && profiles.length > 1
+        ? `<button class="mc-btn mc-btn-text danger" type="button" data-act="deleteProfile" data-id="${esc(p.id)}" style="flex:0 0 auto">${ic('trash')}Delete</button><button class="mc-btn mc-btn-primary" type="submit" form="fProfile">Save</button>`
+        : saveBar('fProfile', p ? 'Save' : 'Add rider')
+    };
+  },
+  ice() {
+    const p = activeProfile();
+    const tel = String(p.icePhone || '').replace(/[^\d+]/g, '');
+    return {
+      title: 'Emergency', form: false,
+      body: p.icePhone ? `<div class="ice-card">
+          <div class="card-sub">Emergency contact for ${esc(p.name)}</div>
+          <div class="big">${esc(p.iceName || 'Emergency contact')}</div>
+          <div class="num" style="font-size:18px;margin-bottom:16px">${esc(p.icePhone)}</div>
+          <a class="mc-btn mc-btn-danger mc-btn-block" href="tel:${esc(tel)}">${ic('phone')}Call ${esc(p.iceName || 'contact')}</a>
+        </div>
+        ${p.phone ? `<p class="card-sub" style="text-align:center">Rider’s phone: <span class="num">${esc(p.phone)}</span></p>` : ''}
+        <a class="mc-btn mc-btn-block" style="margin-top:12px" href="tel:112">${ic('phone')}Call 112</a>
+        <button class="mc-btn mc-btn-text mc-btn-block" style="margin-top:8px" data-act="sheetSwap" data-sheet="profileForm" data-arg="${esc(p.id)}">Edit contact</button>`
+        : `${emptyState('cross', 'No emergency contact', 'Add someone to call if you need roadside help. It stays on this phone and your synced account.', `data-act="sheetSwap" data-sheet="profileForm" data-arg="${esc(p.id)}"`, 'Add contact')}
+           <a class="mc-btn mc-btn-block" href="tel:112">${ic('phone')}Call 112</a>`
+    };
+  },
+  signIn(mode) {
+    mode = mode || 'login';
+    return {
+      title: mode === 'login' ? 'Sign in' : 'Create account',
+      body: `<p class="lead">Sync the beta garage across your devices. The beta keeps its own cloud copy, so your live data isn’t touched.</p>
+        <div class="mc-seg" role="group" aria-label="Mode" style="margin-bottom:16px">
+          <button data-act="sheetSwap" data-sheet="signIn" data-arg="login" aria-pressed="${mode === 'login'}">Sign in</button>
+          <button data-act="sheetSwap" data-sheet="signIn" data-arg="signup" aria-pressed="${mode === 'signup'}">New account</button></div>
+        <form id="fAuth" data-form="auth" data-mode="${mode}" novalidate>
+          ${field('Email', inputHTML('email', { type: 'email', mode: 'email', extra: 'autocomplete="email" autocapitalize="off" autofocus' }))}
+          ${field('Password', inputHTML('password', { type: 'password', extra: `autocomplete="${mode === 'login' ? 'current-password' : 'new-password'}"` }), mode === 'signup' ? 'At least 6 characters.' : '')}
+        </form>
+        <button class="mc-btn mc-btn-text" style="padding:0" data-act="sheetSwap" data-sheet="firebase">${ic('key')}Advanced: Firebase settings</button>`,
+      actions: saveBar('fAuth', mode === 'login' ? 'Sign in' : 'Create account')
+    };
+  },
+  account() {
+    return {
+      title: 'Account', form: false,
+      body: `<ul class="mc-list">
+          <li><div class="mc-row"><span class="mc-row-lead">${ic('cloud')}</span><span class="mc-row-main"><span class="mc-row-title">${esc(cloud.email)}</span>
+          <span class="mc-row-sub">${cloud.status === 'synced' ? 'Synced' : cloud.status === 'error' ? 'Sync problem — check Firestore rules' : 'Syncing…'}</span></span></div></li></ul>
+        <button class="mc-btn mc-btn-block" style="margin-top:16px" data-act="signOut">${ic('logout')}Sign out</button>
+        <button class="mc-btn mc-btn-text mc-btn-block" style="margin-top:8px" data-act="sheetSwap" data-sheet="firebase">${ic('key')}Firebase settings & rules</button>`
+    };
+  },
+  firebase() {
+    const cfg = readJSON('motolog_custom_firebase_config', null) || FIREBASE_DEFAULT;
+    return {
+      title: 'Firebase settings',
+      body: `<form id="fFirebase" data-form="firebase" novalidate>
+        ${field('Config (JSON)', `<textarea class="mc-input" name="cfg" spellcheck="false" autocapitalize="off">${esc(JSON.stringify(cfg, null, 2))}</textarea>`, 'Shared with the live app on this device.')}
+        </form>
+        <span class="mc-label">Firestore security rules</span>
+        <pre class="mc-card" style="margin:0 0 8px;overflow-x:auto;font-family:var(--font-mono);font-size:12px;line-height:18px">${esc(FIRESTORE_RULES)}</pre>
+        <button class="mc-btn mc-btn-sm" data-act="copyRules">${ic('copy')}Copy rules</button>`,
+      actions: saveBar('fFirebase', 'Save & reconnect')
+    };
+  },
+  confirm(o) {
+    return {
+      title: esc(o.title), form: false,
+      body: `<p class="lead">${esc(o.text)}</p>`,
+      actions: `<button class="mc-btn" data-act="closeSheet">${esc(o.cancel || 'Cancel')}</button><button class="mc-btn ${o.danger ? 'mc-btn-danger' : 'mc-btn-primary'}" data-act="confirmOk">${esc(o.ok || 'OK')}</button>`,
+      onOpen(layer) { layer._onOk = o.onOk; }
+    };
+  },
+  welcome() {
+    const liveHas = !!localStorage.getItem(LIVE + 'vehicles');
+    return {
+      title: 'Welcome to the beta', form: false,
+      body: `<p class="lead">This is MotorLog 5.0 rebuilt on Mobile Core: new Home, History, Garage and Profile screens, bottom sheets and gestures.</p>
+        <ul class="mc-list" style="margin-bottom:16px">
+          <li><div class="mc-row"><span class="mc-row-lead">${ic('shield')}</span><span class="mc-row-main"><span class="mc-row-title" style="white-space:normal">Your live app is safe</span><span class="mc-row-sub" style="white-space:normal">The beta stores its data separately and syncs to its own cloud copy.</span></span></div></li>
+        </ul>
+        ${liveHas ? `<button class="mc-btn mc-btn-primary mc-btn-block" data-act="copyLive" data-welcome="1">${ic('copy')}Copy my MotorLog data</button>` : ''}
+        <button class="mc-btn mc-btn-block" style="margin-top:8px" data-act="closeSheet">${liveHas ? 'Explore with sample data' : 'Start exploring'}</button>`
+    };
+  },
+  dossier() {
+    const v = activeVehicle(); if (!v) return null;
+    const vl = vehicleLogs(v);
+    return {
+      title: 'Service history', form: false,
+      body: `<p class="lead">${esc(v.makeModel)} · ${vl.length} entries · ${money(vl.reduce((s, l) => s + (l.amount || 0), 0))} total. Print it or choose “Save as PDF” to share with a buyer or workshop.</p>
+        <button class="mc-btn mc-btn-primary mc-btn-block" data-act="print">${ic('printer')}Print / Save PDF</button>`
+    };
+  }
+};
+
+// ============================================================
+// FORMS
+// ============================================================
+function addLog(entry) {
+  const v = activeVehicle();
+  const log = { id: uid('l_'), profileId: activeProfileId, vehicleId: v.id, ...entry };
+  logs.unshift(log);
+  if (log.odometer > (v.odometer || 0)) v.odometer = log.odometer;
+  return log;
+}
+function finishSave(msg) {
+  persist();
+  closeTopSheet(true);
+  ui.animate = false;
+  render();
+  toast(msg, { tick: true });
+  vibrate(10);
+}
+
+const FORMS = {
+  quick(form) {
+    const v = activeVehicle(); const text = form.elements.q.value.trim();
+    if (!v || text.length < 2) { toast('Type something like “petrol 500 at 12450”.'); return; }
+    const r = parseQuickLog(text, v);
+    if (!r.amount) { toast('Add an amount, e.g. “chain lube 300”.'); return; }
+    if (r.odometer < (v.odometer || 0) - 50000) r.odometer = v.odometer;
+    const log = addLog({ type: r.type, title: r.title, date: todayISO(), odometer: r.odometer, amount: r.amount, litres: r.litres || 0, isFull: true });
+    persist(); render();
+    toast(`${TYPE_LABEL[r.type]} · ${moneyPlain(r.amount)} saved`, { tick: true, action: 'Undo', onAction: () => undoAdd(log.id) });
+  },
+  fuel(form) {
+    const f = form.elements; clearErrors(form);
+    const amount = num(f.amount.value), rate = num(f.rate.value) || getFuelRate(), odo = parseInt(f.odo.value, 10);
+    let ok = true;
+    if (!(amount > 0)) { setError(form, 'amount', 'Enter what you paid.'); ok = false; }
+    if (!(odo >= 0)) { setError(form, 'odo', 'Enter the odometer reading.'); ok = false; }
+    if (!ok) return;
+    localStorage.setItem(key('fuel_rate'), String(rate));
+    const full = f.full.checked;
+    addLog({ type: 'fuel', title: full ? 'Full tank fill-up' : 'Partial refill', date: f.date.value || todayISO(), odometer: odo, amount, litres: +(amount / rate).toFixed(2), isFull: full });
+    finishSave(`Fill-up saved · ${fmtNum(amount / rate, 2)} L`);
+  },
+  service(form) {
+    const f = form.elements; clearErrors(form);
+    const parts = num(f.parts.value), labour = num(f.labour.value), odo = parseInt(f.odo.value, 10);
+    if (!(parts + labour > 0)) { setError(form, 'parts', 'Enter the parts or labour cost.'); return; }
+    const v = activeVehicle(); const date = f.date.value || todayISO();
+    addLog({ type: 'service', title: f.title.value.trim() || 'General service', date, odometer: odo || v.odometer, amount: parts + labour, partsCost: parts, laborCost: labour, notes: f.notes.value.trim() });
+    $$('input[name="comp"]:checked', form).forEach(cb => { const c = v.components.find(x => x.id === cb.value); if (c) { c.lastKm = odo || v.odometer; c.lastDate = date; } });
+    finishSave('Service saved');
+  },
+  bill(form) {
+    const f = form.elements; clearErrors(form);
+    const amount = num(f.amount.value); const type = f.type.value;
+    if (!(amount > 0)) { setError(form, 'amount', 'Enter the amount.'); return; }
+    const odo = parseInt(f.odo.value, 10) || activeVehicle().odometer;
+    addLog({ type, title: f.title.value.trim() || `${TYPE_LABEL[type]} expense`, date: f.date.value || todayISO(), odometer: odo, amount, litres: type === 'fuel' ? +(amount / getFuelRate()).toFixed(2) : 0, isFull: true });
+    finishSave('Bill saved');
+  },
+  trip(form) {
+    const f = form.elements; clearErrors(form);
+    const start = parseInt(f.start.value, 10), end = parseInt(f.end.value, 10);
+    if (!(end >= 0)) { setError(form, 'end', 'Enter the reading at the end of the trip.'); return; }
+    if (end < start) { setError(form, 'end', 'End reading can’t be lower than the start.'); return; }
+    const dist = end - (start || 0);
+    addLog({ type: 'trip', title: `${f.name.value.trim() || 'Ride'} (${fmtInt(dist)} km)`, date: f.date.value || todayISO(), odometer: end, amount: num(f.fuel.value) + num(f.other.value) });
+    finishSave(`Trip saved · ${fmtInt(dist)} km`);
+  },
+  odo(form) {
+    clearErrors(form);
+    const val = parseInt(form.elements.odo.value, 10);
+    if (!(val >= 0)) { setError(form, 'odo', 'Enter a number.'); return; }
+    activeVehicle().odometer = val;
+    finishSave('Odometer updated');
+  },
+  docs(form) {
+    const v = activeVehicle(), f = form.elements;
+    v.regNumber = f.reg.value.trim().toUpperCase(); v.insuranceDate = f.ins.value; v.pucDate = f.puc.value;
+    finishSave('Papers updated');
+  },
+  editLog(form) {
+    const l = logs.find(x => x.id === form.dataset.id); if (!l) return;
+    const f = form.elements; clearErrors(form);
+    const amount = num(f.amount.value, -1);
+    if (amount < 0) { setError(form, 'amount', 'Enter an amount.'); return; }
+    l.title = f.title.value.trim() || l.title; l.amount = amount; l.date = f.date.value || l.date;
+    l.odometer = parseInt(f.odo.value, 10) || l.odometer;
+    if (l.type === 'fuel') { l.litres = num(f.litres.value) || l.litres; l.isFull = f.full.checked; }
+    const v = vehicles.find(x => x.id === l.vehicleId);
+    if (v && l.odometer > (v.odometer || 0)) v.odometer = l.odometer;
+    finishSave('Entry updated');
+  },
+  vehicle(form) {
+    const f = form.elements; clearErrors(form);
+    const name = f.name.value.trim();
+    if (!name) { setError(form, 'name', 'Enter the make and model.'); return; }
+    const data = { makeModel: name, category: f.cat.value, regNumber: f.reg.value.trim().toUpperCase(), odometer: parseInt(f.odo.value, 10) || 0,
+      tankCapacity: num(f.tank.value), claimedMileage: num(f.mileage.value) || 0, power: f.power.value.trim(), torque: f.torque.value.trim() };
+    const id = form.dataset.id;
+    if (id) { Object.assign(vehicles.find(v => v.id === id), data); finishSave('Vehicle updated'); return; }
+    const v = { id: uid('v_'), profileId: activeProfileId, year: new Date().getFullYear(), insuranceDate: '', pucDate: '', components: defaultComponents(data.category, data.odometer), ...data };
+    vehicles.push(v); activeVehicleId = v.id; ui.animate = true;
+    finishSave(`${name} added`);
+  },
+  component(form) {
+    const v = vehicles.find(x => x.id === form.dataset.vid); if (!v) return;
+    const f = form.elements; clearErrors(form);
+    const name = f.name.value.trim(), km = parseInt(f.km.value, 10) || 0, days = parseInt(f.days.value, 10) || 0;
+    if (!name) { setError(form, 'name', 'Give it a name.'); return; }
+    if (!km && !days) { setError(form, 'km', 'Set a distance or a number of days.'); return; }
+    const cid = form.dataset.cid;
+    if (cid) Object.assign(v.components.find(c => c.id === cid), { name, intervalKm: km, intervalDays: days });
+    else v.components.push({ id: uid('c'), name, intervalKm: km, intervalDays: days, lastKm: v.odometer || 0, lastDate: todayISO() });
+    finishSave(cid ? 'Item updated' : 'Item added');
+  },
+  profile(form) {
+    const f = form.elements; clearErrors(form);
+    const name = f.name.value.trim();
+    if (!name) { setError(form, 'name', 'Enter a name.'); return; }
+    const data = { name, currency: f.currency.value, phone: f.phone.value.trim(), iceName: f.iceName.value.trim(), icePhone: f.icePhone.value.trim() };
+    const id = form.dataset.id;
+    if (id) Object.assign(profiles.find(p => p.id === id), data);
+    else { const p = { id: uid('p_'), units: 'metric', createdAt: new Date().toISOString(), ...data }; profiles.push(p); activeProfileId = p.id; activeVehicleId = null; normalize(); }
+    finishSave(id ? 'Profile saved' : `${name} added`);
+  },
+  async auth(form) {
+    const f = form.elements; clearErrors(form);
+    const email = f.email.value.trim(), pass = f.password.value;
+    if (!/^\S+@\S+\.\S+$/.test(email)) { setError(form, 'email', 'Enter a valid email.'); return; }
+    if (pass.length < 6) { setError(form, 'password', 'At least 6 characters.'); return; }
+    const btn = $('button[type="submit"]', topLayer());
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="mc-spin"></span>'; }
+    try {
+      await ensureFirebase();
+      const m = cloud.mods.auth;
+      if (form.dataset.mode === 'signup') await m.createUserWithEmailAndPassword(cloud.auth, email, pass);
+      else await m.signInWithEmailAndPassword(cloud.auth, email, pass);
+      closeTopSheet(true);
+      toast('Signed in. Syncing your beta garage…', { tick: true });
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = form.dataset.mode === 'signup' ? 'Create account' : 'Sign in'; }
+      const code = (err && err.code) || '';
+      const msg = /invalid-credential|wrong-password|user-not-found/.test(code) ? 'Email or password is wrong.' : /email-already/.test(code) ? 'That email already has an account. Sign in instead.' : /network/.test(code) ? 'No connection. Try again when you’re online.' : 'Couldn’t sign in. ' + (err.message || '');
+      setError(form, 'password', msg);
+    }
+  },
+  firebase(form) {
+    try {
+      const cfg = JSON.parse(form.elements.cfg.value);
+      if (!cfg.apiKey || !cfg.projectId) throw new Error();
+      localStorage.setItem('motolog_custom_firebase_config', JSON.stringify(cfg));
+      finishSave('Saved. Reload the app to reconnect.');
+    } catch (_) { setError(form, 'cfg', 'That isn’t valid config JSON (needs apiKey and projectId).'); }
+  }
+};
+
+function undoAdd(id) {
+  logs = logs.filter(l => l.id !== id);
+  persist(); render(); toast('Removed');
+}
+function deleteLogWithUndo(id) {
+  const idx = logs.findIndex(l => l.id === id); if (idx < 0) return;
+  const removed = logs[idx];
+  logs.splice(idx, 1);
+  persist(); render();
+  toast('Entry deleted', { action: 'Undo', onAction: () => { if (!logs.some(l => l.id === removed.id)) logs.splice(Math.min(idx, logs.length), 0, removed); persist(); render(); toast('Restored', { tick: true }); } });
+  vibrate(12);
+}
+
+// ============================================================
+// ACTIONS (one delegated click handler)
+// ============================================================
+const ACTIONS = {
+  tab: el => switchTab(el.dataset.tab),
+  back: () => goBack(1),
+  sheet: el => openSheet(el.dataset.sheet, el.dataset.arg),
+  sheetSwap: el => openSheet(el.dataset.sheet, el.dataset.arg, { replace: true }),
+  closeSheet: () => closeTopSheet(),
+  scrim: () => closeTopSheet(),
+  confirmOk: el => { const layer = el.closest('.layer'); const fn = layer && layer._onOk; if (fn) fn(); },
+  pickVehicle: el => {
+    activeVehicleId = el.dataset.id; ui.animate = true; saveLocal(); pushToCloud();
+    if (el.dataset.home) { stack.forEach(s => s.force = true); pendingTab = 'home'; goBack(stack.length); }
+    else render();
+  },
+  openVehicle: el => openVehicle(el.dataset.id),
+  histFilter: el => { ui.histFilter = el.dataset.f; ui.animate = true; render(); },
+  clearHist: () => { ui.histQuery = ''; ui.histFilter = 'all'; render(); },
+  segPick: el => {
+    const form = el.closest('form'); form.elements[el.dataset.name].value = el.dataset.val;
+    $$(`[data-act="segPick"][data-name="${el.dataset.name}"]`, form).forEach(b => b.setAttribute('aria-pressed', b === el));
+    const e = stack[stack.length - 1]; if (e) e.dirty = true;
+  },
+  presetCat: el => openSheet('vehicleAdd', el.dataset.cat, { replace: true }),
+  addPreset: el => {
+    const v = vehicleFromPreset(el.dataset.key, activeProfileId);
+    vehicles.push(v); activeVehicleId = v.id; ui.animate = true;
+    finishSave(`${v.makeModel} added. Set its odometer on Home.`);
+  },
+  deleteLog: el => { const id = el.dataset.id; closeTopSheet(true); setTimeout(() => deleteLogWithUndo(id), 280); },
+  wearDone: el => {
+    const [vid, cid] = el.dataset.arg.split('|'); const v = vehicles.find(x => x.id === vid); const c = v?.components.find(x => x.id === cid);
+    if (!c) return; const prev = { km: c.lastKm, d: c.lastDate };
+    c.lastKm = v.odometer || 0; c.lastDate = todayISO();
+    persist(); closeTopSheet(true); render();
+    toast(`${c.name} marked done`, { tick: true, action: 'Undo', onAction: () => { c.lastKm = prev.km; c.lastDate = prev.d; persist(); render(); } });
+  },
+  deleteComp: el => {
+    const [vid, cid] = el.dataset.arg.split('|'); const v = vehicles.find(x => x.id === vid);
+    const idx = v.components.findIndex(c => c.id === cid); const removed = v.components[idx];
+    v.components.splice(idx, 1); persist(); closeTopSheet(true); render();
+    toast('Item removed', { action: 'Undo', onAction: () => { v.components.splice(idx, 0, removed); persist(); render(); } });
+  },
+  deleteVehicle: el => {
+    const v = vehicles.find(x => x.id === el.dataset.id); if (!v) return;
+    if (profileVehicles().length <= 1) { toast('Keep at least one vehicle. Add another first.'); return; }
+    const n = logs.filter(l => l.vehicleId === v.id).length;
+    openSheet('confirm', { title: `Delete ${v.makeModel}?`, text: `This removes the vehicle and its ${n} log entr${n === 1 ? 'y' : 'ies'}. It can’t be undone.`, ok: 'Delete vehicle', danger: true,
+      onOk: () => {
+        vehicles = vehicles.filter(x => x.id !== v.id); logs = logs.filter(l => l.vehicleId !== v.id);
+        normalize(); persist(); stack.forEach(s => s.force = true); pendingTab = 'garage'; goBack(stack.length);
+        toast('Vehicle deleted');
+      } });
+  },
+  switchProfile: el => {
+    if (el.dataset.id === activeProfileId) return;
+    activeProfileId = el.dataset.id; activeVehicleId = null; normalize(); ui.animate = true; persist(); render();
+    toast(`Switched to ${activeProfile().name}`, { tick: true });
+  },
+  deleteProfile: el => {
+    const p = profiles.find(x => x.id === el.dataset.id); if (!p) return;
+    openSheet('confirm', { title: `Delete ${p.name}?`, text: 'Their vehicles and logs will be removed too. This can’t be undone.', ok: 'Delete rider', danger: true,
+      onOk: () => {
+        const ids = vehicles.filter(v => v.profileId === p.id).map(v => v.id);
+        profiles = profiles.filter(x => x.id !== p.id); vehicles = vehicles.filter(v => v.profileId !== p.id); logs = logs.filter(l => !ids.includes(l.vehicleId));
+        if (activeProfileId === p.id) { activeProfileId = profiles[0].id; activeVehicleId = null; }
+        normalize(); persist(); stack.forEach(s => s.force = true); goBack(stack.length); setTimeout(() => { render(); toast('Rider deleted'); }, 300);
+      } });
+  },
+  theme: el => { localStorage.setItem(key('theme'), el.dataset.theme); applyTheme(); render(); },
+  voice: () => startVoice(),
+  ics: el => downloadICS(el.dataset.kind),
+  print: () => { buildPrint(); closeTopSheet(true); setTimeout(() => window.print(), 350); },
+  dossier: () => openSheet('dossier'),
+  export: () => exportBackup(),
+  import: () => $('#importFile').click(),
+  copyLive: el => {
+    const go = () => {
+      const lv = readJSON(LIVE + 'vehicles', null);
+      if (!lv) { toast('No MotorLog data found on this device.'); return; }
+      profiles = readJSON(LIVE + 'profiles', null) || [newProfile()];
+      vehicles = lv; logs = readJSON(LIVE + 'logs', []) || [];
+      activeProfileId = localStorage.getItem(LIVE + 'active_prof') || profiles[0].id;
+      activeVehicleId = localStorage.getItem(LIVE + 'active') || null;
+      normalize(); ui.animate = true; persist();
+      if (stack.length) { stack.forEach(s => s.force = true); goBack(stack.length); }
+      setTimeout(() => { render(); toast(`Copied ${vehicles.length} vehicle${vehicles.length === 1 ? '' : 's'} and ${logs.length} entr${logs.length === 1 ? 'y' : 'ies'}`, { tick: true }); }, 300);
+    };
+    if (el.dataset.welcome || !logs.length) go();
+    else openSheet('confirm', { title: 'Replace beta data?', text: 'Your beta garage will be replaced with a copy of your live MotorLog data. The live app isn’t changed.', ok: 'Copy data', onOk: go });
+  },
+  resetBeta: () => openSheet('confirm', { title: 'Reset the beta?', text: 'This clears the beta’s data on this device and starts again with sample vehicles. Your live MotorLog isn’t affected.', ok: 'Reset', danger: true,
+    onOk: async () => {
+      if (cloud.user) { try { await cloud.mods.auth.signOut(cloud.auth); } catch (_) {} }
+      Object.keys(localStorage).filter(k => k.startsWith(NS)).forEach(k => localStorage.removeItem(k));
+      location.replace(location.pathname);
+    } }),
+  signOut: async () => {
+    try { await cloud.mods.auth.signOut(cloud.auth); } catch (_) {}
+    closeTopSheet(true); toast('Signed out. Data stays on this phone.');
+  },
+  copyRules: async () => { try { await navigator.clipboard.writeText(FIRESTORE_RULES); toast('Rules copied', { tick: true }); } catch (_) { toast('Couldn’t copy. Select the text instead.'); } }
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  if (swipeJustHappened) { e.preventDefault(); return; }
+  const fn = ACTIONS[el.dataset.act];
+  if (fn) { e.preventDefault(); fn(el, e); }
+});
+document.addEventListener('submit', e => {
+  const form = e.target.closest('form[data-form]'); if (!form) return;
+  e.preventDefault();
+  const fn = FORMS[form.dataset.form]; if (fn) fn(form);
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'histSearch') {
+    ui.histQuery = e.target.value;
+    clearTimeout(window._hq);
+    window._hq = setTimeout(refreshHistList, 150);
+  }
+  if (e.target.id === 'quickInput') quickPreview(e.target.value);
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'prefRate') { const r = num(e.target.value); if (r > 0) { localStorage.setItem(key('fuel_rate'), String(r)); toast('Fuel price saved', { tick: true }); } }
+  if (e.target.id === 'importFile') importBackup(e.target.files[0]);
+});
+
+function quickPreview(val) {
+  const box = $('#qlPreview'); const v = activeVehicle(); if (!box || !v) return;
+  if (!val || val.trim().length < 3) { box.innerHTML = '<span class="mc-hint">Type what you spent, e.g. “chain lube 300” or “fuel ₹950 odo 12600”.</span>'; return; }
+  const r = parseQuickLog(val, v);
+  box.innerHTML = `<span><b>${TYPE_LABEL[r.type]}</b></span><span>·</span><span><b class="num">${r.amount ? moneyPlain(r.amount) : 'no amount'}</b></span>${r.litres ? `<span>·</span><span class="num">${fmtNum(r.litres, 2)} L</span>` : ''}<span>·</span><span class="num">${fmtInt(r.odometer)} km</span>`;
+}
+
+function startVoice() {
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Speech) { toast('Voice input isn’t supported in this browser. Use the keyboard mic instead.'); return; }
+  const rec = new Speech(); rec.lang = 'en-IN';
+  toast('Listening… say what you spent.');
+  rec.onresult = ev => { const t = ev.results[0][0].transcript; const i = $('#quickInput'); if (i) { i.value = t; quickPreview(t); i.focus(); } };
+  rec.onerror = () => toast('Didn’t catch that. Try again.');
+  rec.start();
+}
+
+// ---------- Swipe-to-delete on history rows ----------
+let sw = null, swipeJustHappened = false;
+document.addEventListener('pointerdown', e => {
+  const row = e.target.closest('[data-swipe]');
+  if (!row || e.pointerType === 'mouse') return;
+  sw = { row, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
+});
+document.addEventListener('pointermove', e => {
+  if (!sw) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.on) {
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { sw.on = true; sw.row.classList.add('moving'); try { sw.row.setPointerCapture(sw.id); } catch (_) {} }
+    else if (Math.abs(dy) > 10) { sw = null; return; } else return;
+  }
+  sw.dx = Math.min(0, Math.max(-180, dx));
+  sw.row.style.transform = `translateX(${sw.dx}px)`;
+});
+function swipeEnd() {
+  if (!sw) return; const { row, dx, on } = sw; sw = null;
+  if (!on) return;
+  swipeJustHappened = true; setTimeout(() => { swipeJustHappened = false; }, 60);
+  row.classList.remove('moving');
+  if (dx < -96) { row.style.transform = 'translateX(-100%)'; setTimeout(() => deleteLogWithUndo(row.dataset.swipe), 200); }
+  else row.style.transform = '';
+}
+document.addEventListener('pointerup', swipeEnd);
+document.addEventListener('pointercancel', swipeEnd);
+
+// ---------- FAB shrinks while scrolling down ----------
+let lastY = 0;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY, fab = $('#fab');
+  if (y > lastY + 6 && y > 80) fab.classList.add('mini');
+  else if (y < lastY - 6) fab.classList.remove('mini');
+  lastY = y;
+}, { passive: true });
+
+// ============================================================
+// TOAST
+// ============================================================
+let toastTimer = null;
+function toast(msg, o = {}) {
+  const host = $('#toastHost');
+  clearTimeout(toastTimer);
+  host.innerHTML = `<div class="mc-toast">${o.tick ? `<span class="mc-tick">${ic('check')}</span>` : ''}<span>${esc(msg)}</span>${o.action ? `<button type="button">${esc(o.action)}</button>` : ''}</div>`;
+  const t = host.firstElementChild;
+  if (o.action) $('button', t).onclick = () => { host.innerHTML = ''; clearTimeout(toastTimer); o.onAction(); };
+  toastTimer = setTimeout(() => { t.classList.add('out'); setTimeout(() => { if (host.firstElementChild === t) host.innerHTML = ''; }, 200); }, o.action ? 5000 : 3000);
+}
+
+// ============================================================
+// FILES: backup, calendar, print
+// ============================================================
+function downloadBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function exportBackup() {
+  const data = { app: 'MotorLog Pro', version: APP_VERSION, exportTimestamp: new Date().toISOString(), profiles, vehicles, logs, activeProfileId, activeVehicleId };
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `MotorLog_Beta_Backup_${todayISO()}.json`);
+  toast('Backup downloaded', { tick: true });
+}
+function importBackup(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      if (!Array.isArray(d.vehicles)) throw new Error();
+      openSheet('confirm', { title: 'Restore this backup?', text: `It has ${d.vehicles.length} vehicles and ${(d.logs || []).length} entries, and replaces the beta garage on this device.`, ok: 'Restore',
+        onOk: () => {
+          profiles = d.profiles || [newProfile()]; vehicles = d.vehicles; logs = d.logs || [];
+          activeProfileId = d.activeProfileId || profiles[0].id; activeVehicleId = d.activeVehicleId || null;
+          normalize(); persist(); closeTopSheet(true); ui.animate = true; setTimeout(() => { render(); toast('Backup restored', { tick: true }); }, 300);
+        } });
+    } catch (_) { toast('That file isn’t a MotorLog backup.'); }
+    $('#importFile') && ($('#importFile').value = '');
+  };
+  r.readAsText(file);
+}
+function downloadICS(kind) {
+  const v = activeVehicle(); const date = kind === 'insurance' ? v.insuranceDate : v.pucDate;
+  if (!date) return;
+  const title = `${v.makeModel}: ${kind === 'insurance' ? 'insurance' : 'PUC'} expires`;
+  const d = date.replace(/-/g, '');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MotorLog Pro//EN', 'BEGIN:VEVENT', `UID:${uid('ml')}@motorlog`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+    `SUMMARY:${title}`, `DESCRIPTION:Renew for ${v.regNumber || v.makeModel}`, `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${d}`,
+    'BEGIN:VALARM', 'TRIGGER:-P7D', 'ACTION:DISPLAY', `DESCRIPTION:${title}`, 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  downloadBlob(new Blob([ics], { type: 'text/calendar' }), `${v.makeModel.replace(/\W+/g, '_')}_${kind}.ics`);
+}
+function buildPrint() {
+  const v = activeVehicle(); const vl = vehicleLogs(v); const p = activeProfile();
+  const total = vl.reduce((s, l) => s + (l.amount || 0), 0);
+  $('#printArea').innerHTML = `<h1>${esc(v.makeModel)} — service history</h1>
+    <div>${esc(v.regNumber || '')} · Owner: ${esc(p.name)} · Odometer ${fmtInt(v.odometer)} km · Printed ${fmtDate(todayISO())}</div>
+    <table><thead><tr><th>Date</th><th>Type</th><th>Description</th><th class="r">Odometer</th><th class="r">Amount</th></tr></thead><tbody>
+    ${vl.map(l => `<tr><td>${fmtDate(l.date)}</td><td>${TYPE_LABEL[l.type] || 'Other'}</td><td>${esc(l.title || '')}${l.notes ? ` — ${esc(l.notes)}` : ''}</td><td class="r">${l.odometer ? fmtInt(l.odometer) + ' km' : ''}</td><td class="r">${money(l.amount)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><th colspan="4">Total</th><th class="r">${money(total)}</th></tr></tfoot></table>
+    <p style="margin-top:16px;color:#555">Generated by MotorLog Pro</p>`;
+}
+
+// ============================================================
+// THEME & ONLINE STATE
+// ============================================================
+function applyTheme() {
+  const pref = localStorage.getItem(key('theme')) || 'system';
+  const dark = pref === 'dark' || (pref === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#themeColor').setAttribute('content', dark ? '#17191b' : '#ffffff');
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
+function updateOnline() { document.body.classList.toggle('offline', !navigator.onLine); }
+window.addEventListener('online', () => { updateOnline(); toast('Back online'); if (cloud.user) pushToCloud(); });
+window.addEventListener('offline', updateOnline);
+
+// ============================================================
+// CLOUD SYNC (Firebase, loaded on demand so the app works offline)
+// ============================================================
+async function ensureFirebase() {
+  if (cloud.mods) return;
+  const base = 'https://www.gstatic.com/firebasejs/11.6.1/';
+  const [appM, authM, fsM] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+  const cfg = readJSON('motolog_custom_firebase_config', null) || FIREBASE_DEFAULT;
+  cloud.mods = { app: appM, auth: authM, fs: fsM };
+  cloud.fb = appM.initializeApp(cfg, 'motorlog-beta');
+  cloud.auth = authM.getAuth(cloud.fb);
+  cloud.db = fsM.getFirestore(cloud.fb);
+  cloud.projectId = cfg.projectId || 'motorlog-garage-v3';
+  authM.onAuthStateChanged(cloud.auth, user => {
+    if (user && !user.isAnonymous) {
+      cloud.user = user; cloud.email = user.email || 'Signed in';
+      setCloud('syncing'); attachCloud(user.uid);
+    } else {
+      cloud.user = null; cloud.email = ''; cloud.initialDone = false;
+      if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+      setCloud('local');
+    }
+  });
+}
+function setCloud(status) {
+  cloud.status = status;
+  softRender();
+}
+function cloudRef(uidv) { return cloud.mods.fs.doc(cloud.db, 'artifacts', cloud.projectId, 'users', uidv, 'motolog_data', CLOUD_DOC); }
+function mergeById(a, b) { const m = new Map(); (a || []).forEach(x => x && m.set(x.id, x)); (b || []).forEach(x => x && m.set(x.id, x)); return [...m.values()]; }
+function attachCloud(uidv) {
+  if (cloud.unsub) cloud.unsub();
+  cloud.initialDone = false;
+  cloud.unsub = cloud.mods.fs.onSnapshot(cloudRef(uidv), snap => {
+    if (snap.metadata.hasPendingWrites) return;
+    if (!snap.exists()) { cloud.initialDone = true; pushToCloud(); setCloud('synced'); return; }
+    const d = snap.data(); if (!Array.isArray(d.vehicles)) return;
+    if (!cloud.initialDone) {
+      profiles = mergeById(profiles, d.profiles); vehicles = mergeById(vehicles, d.vehicles); logs = mergeById(logs, d.logs);
+      if (d.activeProfileId) activeProfileId = d.activeProfileId;
+      if (d.activeVehicleId) activeVehicleId = d.activeVehicleId;
+      cloud.initialDone = true; normalize(); saveLocal(); pushToCloud();
+    } else {
+      profiles = d.profiles || profiles; vehicles = d.vehicles; logs = d.logs || []; normalize(); saveLocal();
+    }
+    setCloud('synced');
+  }, err => { console.warn('Sync error', err); setCloud('error'); });
+}
+let pushTimer = null;
+function pushToCloud() {
+  if (!cloud.user || !cloud.initialDone) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    try {
+      await cloud.mods.fs.setDoc(cloudRef(cloud.user.uid), { profiles, vehicles, logs, activeProfileId, activeVehicleId, updatedAt: new Date().toISOString(), appVersion: APP_VERSION }, { merge: true });
+      if (cloud.status !== 'synced') setCloud('synced');
+    } catch (e) { setCloud('error'); }
+  }, 400);
+}
+
+// ============================================================
+// START
+// ============================================================
+function start() {
+  applyTheme(); updateOnline();
+  const existing = loadState();
+  const hashTab = (location.hash || '').slice(1);
+  if (TABS.some(t => t.id === hashTab)) ui.tab = hashTab;
+  history.replaceState({ mcDepth: 0 }, '', '#' + ui.tab);
+  render();
+  if (!existing || !localStorage.getItem(key('welcomed'))) { localStorage.setItem(key('welcomed'), '1'); setTimeout(() => openSheet('welcome'), 400); }
+  if (navigator.onLine) ensureFirebase().catch(() => setCloud('local'));
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+start();
+</script>
+</body>
+</html>
