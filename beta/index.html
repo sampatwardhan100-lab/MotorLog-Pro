@@ -181,6 +181,40 @@ textarea.mc-input.ql-input { min-height:104px; padding:var(--space-3) var(--spac
 .ql-actions { display:grid; grid-template-columns:1fr 2fr; gap:var(--space-3); margin-top:var(--space-4); }
 .ql-actions .mc-btn { min-height:52px; }
 
+/* ===== Gestures & extra motion ===== */
+html, body { overscroll-behavior-y:none; }
+.mc-row { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+.mc-swbg.del { justify-content:flex-end; }
+.mc-swbg.rep { justify-content:flex-start; padding-left:var(--space-5); padding-right:0; background:var(--accent); color:var(--on-accent); opacity:0; }
+.mc-sw[data-dir="right"] .mc-swbg.rep { opacity:1; }
+.mc-sw[data-dir="right"] .mc-swbg.del { opacity:0; }
+.mc-swbg .mc-ico { transition:transform var(--dur-fast) var(--ease); }
+.mc-sw.armed .mc-swbg .mc-ico { transform:scale(1.25); }
+.mc-row.pressing { transform:scale(.98); transition:transform .45s var(--ease); background:var(--surface-2); }
+li.mc-new { position:relative; animation:mc-rise .4s var(--ease) both; }
+li.mc-new::after { content:""; position:absolute; inset:0; background:var(--accent-soft); opacity:0; pointer-events:none; animation:mc-flash 1.4s var(--ease) .2s; }
+@keyframes mc-flash { 0%,30% { opacity:.9; } 100% { opacity:0; } }
+#vSwipe, [data-vswipe] { touch-action:pan-y; }
+#vSwipe.dragging { transition:none; }
+#vSwipe.settle { transition:transform var(--dur-base) var(--ease), opacity var(--dur-base); }
+.mc-slide-l { animation:mc-slide-l var(--dur-screen) var(--ease); }
+.mc-slide-r { animation:mc-slide-r var(--dur-screen) var(--ease); }
+@keyframes mc-slide-l { from { transform:translateX(24%); opacity:0; } }
+@keyframes mc-slide-r { from { transform:translateX(-24%); opacity:0; } }
+.v-dots { display:flex; gap:6px; padding:0 var(--space-4) var(--space-2); }
+.v-dots i { width:6px; height:6px; border-radius:50%; background:var(--border-strong); opacity:.45; transition:transform var(--dur-base) var(--ease), opacity var(--dur-base); }
+.v-dots i.on { opacity:1; background:var(--accent); transform:scale(1.35); }
+.chart-reveal { transform-box:fill-box; transform-origin:left; animation:mc-grow .8s var(--ease) .15s both; }
+#ptr { position:fixed; left:50%; z-index:31; top:calc(var(--app-bar-height) + env(safe-area-inset-top) - 44px); width:40px; height:40px; margin-left:-20px; border-radius:50%;
+  display:grid; place-items:center; background:var(--surface); color:var(--accent-ink); box-shadow:var(--shadow-fab); opacity:0; pointer-events:none; }
+@media (min-width:1024px) { #ptr { margin-left:28px; } }
+#ptr .mc-ico { width:22px; height:22px; }
+#ptr.spin .mc-ico { animation:mc-spin .8s linear infinite; }
+#screen.edge-drag { transition:none; }
+#screen.edge-settle { transition:transform var(--dur-base) var(--ease); }
+.ql-actions .mc-btn.done { background:var(--success); border-color:var(--success); color:var(--surface); }
+.ql-actions .mc-btn.done .mc-ico { animation:mc-tick-pop .4s var(--ease); }
+
 /* Chart */
 .chart { width:100%; height:auto; max-height:220px; display:block; margin-top:var(--space-3); }
 .legend { display:flex; gap:var(--space-4); flex-wrap:wrap; margin-top:var(--space-2); font-size:13px; color:var(--ink-muted); }
@@ -256,6 +290,7 @@ input[type="date"].mc-input { line-height:46px; }
 
 /* ===== Toast, banner, states ===== */
 #toastHost { position:fixed; z-index:60; left:50%; transform:translateX(-50%); bottom:calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 88px); width:min(560px, calc(100vw - 32px)); pointer-events:none; }
+body.sheet-open #toastHost { bottom:auto; top:calc(env(safe-area-inset-top) + 12px); }
 @media (min-width:1024px) { #toastHost { bottom:var(--space-6); margin-left:48px; } }
 .mc-toast { display:flex; align-items:center; gap:var(--space-3); min-height:48px; padding:var(--space-2) var(--space-2) var(--space-2) var(--space-4); border-radius:var(--radius-md); background:var(--toast-bg); color:var(--toast-ink); font-size:15px; line-height:20px; box-shadow:var(--shadow-fab); pointer-events:auto; animation:mc-fade-in var(--dur-base) var(--ease); transition:opacity .18s, transform .18s; }
 .mc-toast.out { opacity:0; transform:translateY(8px); }
@@ -326,6 +361,7 @@ body.offline .mc-banner.offline-only { display:flex; }
 
 <nav class="mc-bottomnav" id="nav" aria-label="Main"></nav>
 
+<div id="ptr" aria-hidden="true"><svg class="mc-ico" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></div>
 <div id="layers"></div>
 <div id="toastHost" role="status" aria-live="polite"></div>
 <div id="printArea"></div>
@@ -334,7 +370,7 @@ body.offline .mc-banner.offline-only { display:flex; }
 // MotorLog Pro 5.0 beta — rebuilt on the Mobile Core design system
 // Data model is the same as v4.x; beta keeps its own storage and cloud copy.
 // ============================================================
-const APP_VERSION = '5.0 beta 1';
+const APP_VERSION = '5.0 beta 2';
 const NS = 'motolog_beta_';     // beta storage
 const LIVE = 'motolog_v3_';     // live app storage (read-only here)
 const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -460,7 +496,7 @@ function vibrate(ms = 8) { try { navigator.vibrate && navigator.vibrate(ms); } c
 // ---------- State ----------
 let profiles = [], vehicles = [], logs = [];
 let activeProfileId = null, activeVehicleId = null;
-const ui = { tab: 'home', detail: null, histFilter: 'all', histQuery: '', scroll: {}, animate: true, lastVehicle: null };
+const ui = { tab: 'home', detail: null, histFilter: 'all', histQuery: '', scroll: {}, animate: true, lastVehicle: null, nums: {}, flashId: null };
 let cloud = { status: 'local', user: null, email: '', fb: null, auth: null, db: null, unsub: null, initialDone: false, mods: null };
 
 function key(k) { return NS + k; }
@@ -662,8 +698,9 @@ function render(opts = {}) {
   screen.innerHTML = html;
   screen.classList.remove('mc-push', 'mc-pop', 'mc-fade', 'mc-anim');
   if (opts.motion) { void screen.offsetWidth; screen.classList.add(opts.motion); }
-  if (ui.animate && !RM.matches) { screen.classList.add('mc-anim'); countUps(screen); }
-  ui.animate = false;
+  if (ui.animate && !RM.matches) { screen.classList.add('mc-anim'); countUps(screen, false); }
+  else countUps(screen, true);
+  ui.animate = false; ui.flashId = null;
   $$('.mc-list', screen).forEach(list => [...list.children].forEach((li, i) => li.style.setProperty('--i', Math.min(i, 12))));
   $$('.mc-stat, .mc-card', screen).forEach((el, i) => el.style.setProperty('--i', Math.min(i, 8)));
   renderNav();
@@ -673,15 +710,20 @@ function render(opts = {}) {
   fab.innerHTML = `${ic('fuel')}<span class="mc-fab-label">Log fuel</span>`;
   fab.setAttribute('aria-label', 'Log fuel');
   observeTitle();
+  if (!stack.length) setTimeout(maybeTip, 0);
 }
 
-function countUps(root) {
+function countUps(root, onlyChanged) {
   $$('[data-count]', root).forEach(el => {
     const to = parseFloat(el.dataset.count); const dp = +el.dataset.dp || 0;
-    if (!isFinite(to) || to <= 0) return;
+    const k = el.dataset.key; const prev = k ? ui.nums[k] : undefined;
+    if (k) ui.nums[k] = to;
+    if (!isFinite(to) || to <= 0 || RM.matches) return;
+    if (onlyChanged && (prev === undefined || prev === to)) return;
+    const from = onlyChanged ? prev : 0;
     const final = el.innerHTML; const t0 = performance.now(), D = 650;
     const step = t => {
-      const p = Math.min(1, (t - t0) / D); const val = to * (1 - Math.pow(1 - p, 3));
+      const p = Math.min(1, (t - t0) / D); const val = from + (to - from) * (1 - Math.pow(1 - p, 3));
       if (p < 1) { el.textContent = (el.dataset.prefix || '') + val.toLocaleString('en-IN', { minimumFractionDigits: dp, maximumFractionDigits: dp }); requestAnimationFrame(step); }
       else el.innerHTML = final;
     };
@@ -726,20 +768,23 @@ function screenHome() {
   const delta = st.mileage ? st.mileage - v.claimedMileage : null;
   const recent = vehicleLogs(v).slice(0, 4);
   return `
+    <div id="vSwipe">
     <h2 class="mc-largetitle">${esc(v.makeModel)}</h2>
     <div class="lt-sub">${esc(v.regNumber || TYPE_CAT[v.category] || 'Vehicle')} · ${esc(activeProfile()?.name || '')}</div>
+    ${profileVehicles().length > 1 ? `<div class="v-dots" aria-hidden="true">${profileVehicles().map(x => `<i class="${x.id === v.id ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+    </div>
     ${vehicleChips()}
     ${banners()}
     <h3 class="mc-section-label">Overview</h3>
-    <div class="stat-grid">
+    <div class="stat-grid" data-vswipe>
       <button class="mc-stat" data-act="sheet" data-sheet="odo" aria-label="Odometer ${fmtInt(v.odometer)} km. Tap to update">
         <span class="mc-stat-label">${ic('gauge')}Odometer</span>
-        <span class="mc-stat-value"><span data-count="${v.odometer || 0}">${fmtInt(v.odometer)}</span><small>km</small></span>
+        <span class="mc-stat-value"><span data-count="${v.odometer || 0}" data-key="odo-${esc(v.id)}">${fmtInt(v.odometer)}</span><small>km</small></span>
         <span class="mc-stat-delta">Tap to update</span>
       </button>
       <div class="mc-stat">
         <span class="mc-stat-label">${ic('drop')}Mileage</span>
-        <span class="mc-stat-value">${st.mileage ? `<span data-count="${st.mileage.toFixed(1)}" data-dp="1">${fmtNum(st.mileage)}</span>` : '—'}<small>km/L</small></span>
+        <span class="mc-stat-value">${st.mileage ? `<span data-count="${st.mileage.toFixed(1)}" data-dp="1" data-key="mil-${esc(v.id)}">${fmtNum(st.mileage)}</span>` : '—'}<small>km/L</small></span>
         <span class="mc-stat-delta ${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${delta === null ? `Factory ${fmtNum(v.claimedMileage)}` : `${delta >= 0 ? '+' : '−'}${fmtNum(Math.abs(delta))} vs factory`}</span>
       </div>
       <div class="mc-stat">
@@ -749,7 +794,7 @@ function screenHome() {
       </div>
       <div class="mc-stat">
         <span class="mc-stat-label">${ic('route')}Range</span>
-        <span class="mc-stat-value">${v.tankCapacity > 0 ? `<span data-count="${st.range}">${fmtInt(st.range)}</span><small>km</small>` : '—'}</span>
+        <span class="mc-stat-value">${v.tankCapacity > 0 ? `<span data-count="${st.range}" data-key="rng-${esc(v.id)}">${fmtInt(st.range)}</span><small>km</small>` : '—'}</span>
         <span class="mc-stat-delta">${v.tankCapacity > 0 ? `${fmtNum(v.tankCapacity)} L tank, reserve kept` : 'Set a tank size'}</span>
       </div>
     </div>
@@ -839,7 +884,8 @@ function logRow(l) {
   const bits = [fmtDate(l.date, { day: 'numeric', month: 'short' })];
   if (l.odometer) bits.push(`${fmtInt(l.odometer)} km`);
   if (l.litres) bits.push(`${fmtNum(l.litres, 2)} L${l.type === 'fuel' && l.isFull === false ? ' partial' : ''}`);
-  return `<li><div class="mc-sw"><span class="mc-swbg" aria-hidden="true">${ic('trash')}Delete</span>
+  const isNew = ui.flashId === l.id;
+  return `<li${isNew ? ' class="mc-new"' : ''}><div class="mc-sw"><span class="mc-swbg rep" aria-hidden="true">${ic('refresh')}Repeat</span><span class="mc-swbg del" aria-hidden="true">${ic('trash')}Delete</span>
     <button class="mc-row" data-act="sheet" data-sheet="editLog" data-arg="${esc(l.id)}" data-swipe="${esc(l.id)}">
       <span class="mc-row-lead ${l.type === 'fuel' ? '' : 'neutral'}">${ic(typeIcon(l.type))}</span>
       <span class="mc-row-main"><span class="mc-row-title">${esc(l.title || TYPE_LABEL[l.type] || 'Expense')}</span><span class="mc-row-sub">${bits.join(' · ')}</span></span>
@@ -869,9 +915,12 @@ function economyChart(v, st) {
     <line x1="${P.l}" x2="${W - P.r}" y1="${y(min)}" y2="${y(min)}" stroke="var(--border)"/>
     <text x="${P.l - 6}" y="${y(max) + 4}" text-anchor="end" font-size="11" fill="var(--ink-muted)">${max}</text>
     <text x="${P.l - 6}" y="${y(min) + 4}" text-anchor="end" font-size="11" fill="var(--ink-muted)">${min}</text>
+    <defs><clipPath id="chartClip"><rect class="${ui.animate && !RM.matches ? 'chart-reveal' : ''}" x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
+    <g clip-path="url(#chartClip)">
     <polygon points="${area}" fill="var(--accent)" opacity=".12"/>
     <line x1="${P.l}" x2="${W - P.r}" y1="${oy}" y2="${oy}" stroke="var(--ink-muted)" stroke-dasharray="4 4"/>
     <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
     ${seg.map((s, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(s.kmpl).toFixed(1)}" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>`).join('')}
     <text x="${P.l}" y="${H - 6}" font-size="11" fill="var(--ink-muted)">${fmtInt(seg[0].odometer)} km</text>
     <text x="${W - P.r}" y="${H - 6}" text-anchor="end" font-size="11" fill="var(--ink-muted)">${fmtInt(seg[seg.length - 1].odometer)} km</text>
@@ -894,7 +943,7 @@ function screenHistory() {
     <div class="lt-sub">${esc(v.makeModel)} · ${all.length} entr${all.length === 1 ? 'y' : 'ies'}</div>
     ${vehicleChips()}
     ${grand > 0 ? `<div class="mc-card">
-      <div class="card-head"><div><div class="card-sub">Total spent</div><div class="mc-stat-value" style="margin:0">${money(grand)}</div></div>
+      <div class="card-head"><div><div class="card-sub">Total spent</div><div class="mc-stat-value" style="margin:0"><span data-count="${grand}" data-prefix="${esc(sym())}" data-key="tot-${esc(v.id)}">${money(grand)}</span></div></div>
       <div style="text-align:right"><div class="card-sub">This month</div><div class="card-title num">${money(vehicleStats(v).monthSpend)}</div></div></div>
       <div class="bars">${[['fuel', 'Fuel', ''], ['service', 'Service', 'c2'], ['trip', 'Trips', 'c3'], ['other', 'Other', 'c4']].filter(([k]) => tot[k] > 0).map(([k, label, c]) =>
         `<div class="bar-row"><span>${label}</span><span><span class="mc-bar ${c}" style="width:${Math.max(2, tot[k] / maxT * 100)}%"></span></span><span class="num" style="font-weight:600">${money(tot[k])}</span></div>`).join('')}</div>
@@ -1091,14 +1140,15 @@ function askDiscard(entry) {
 
 function switchTab(tab) {
   if (stack.length) { stack.forEach(s => s.force = true); pendingTab = tab; goBack(stack.length); return; }
+  if (ui.tab === tab) {          // tapping the active tab scrolls back to the top
+    window.scrollTo({ top: 0, behavior: RM.matches ? 'auto' : 'smooth' });
+    return;
+  }
   ui.scroll[ui.tab] = window.scrollY;
-  const changed = ui.tab !== tab;
-  ui.tab = tab;
-  if (changed) ui.animate = true;
+  ui.tab = tab; ui.animate = true;
   try { history.replaceState({ mcDepth: 0 }, '', '#' + tab); } catch (_) {}
-  render({ motion: changed ? 'mc-fade' : null });
+  render({ motion: 'mc-fade' });
   restoreScroll();
-  if (!changed) window.scrollTo({ top: 0, behavior: RM.matches ? 'auto' : 'smooth' });
 }
 function restoreScroll() {
   const y = ui.detail ? 0 : (ui.scroll[ui.tab] || 0);
@@ -1138,7 +1188,7 @@ function openSheet(name, arg, { replace = false } = {}) {
   layer._entry = entry;
   if (replace && stack.length) { stack.push(entry); history.replaceState({ mcDepth: stack.length }, ''); }
   else pushEntry(entry);
-  document.body.style.overflow = 'hidden';
+  document.body.style.overflow = 'hidden'; document.body.classList.add('sheet-open');
   if (def.form !== false) layer.addEventListener('input', () => { entry.dirty = true; });
   initSheetDrag(layer);
   enhanceFields(layer);
@@ -1152,7 +1202,7 @@ function removeLayer(entry, instant) {
   if (!layer) return;
   if (instant || RM.matches) layer.remove();
   else { layer.classList.add('closing'); setTimeout(() => layer.remove(), 260); }
-  if (!stack.some(s => s.type === 'sheet')) document.body.style.overflow = '';
+  if (!stack.some(s => s.type === 'sheet')) { document.body.style.overflow = ''; document.body.classList.remove('sheet-open'); }
 }
 function closeTopSheet(force = false) {
   const top = stack[stack.length - 1];
@@ -1224,15 +1274,16 @@ function saveBar(formId, label = 'Save') {
 
 // ---------- Sheet definitions ----------
 const SHEETS = {
-  fuel() {
+  fuel(pre) {
     const v = activeVehicle(); if (!v) return null;
+    pre = typeof pre === 'object' && pre ? pre : {};
     return {
       title: 'Log fuel',
       body: `<form id="fFuel" data-form="fuel" data-autosum="fuel" novalidate>
         <div class="summary-pill"><span>${esc(v.makeModel)}</span><span data-sum class="num">— litres</span></div>
-        ${field('Amount paid', moneyInput('amount', '', 'autofocus'))}
+        ${field('Amount paid', moneyInput('amount', pre.amount ?? '', 'autofocus'))}
         <div class="field-row">
-          ${field('Odometer', kmInput('odo', v.odometer || ''))}
+          ${field('Odometer', kmInput('odo', v.odometer || ''), pre.amount ? 'Update to today’s reading' : '')}
           ${field('Price per litre', moneyInput('rate', getFuelRate()))}
         </div>
         ${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}
@@ -1242,13 +1293,14 @@ const SHEETS = {
       actions: saveBar('fFuel', 'Save fill-up')
     };
   },
-  service() {
+  service(pre) {
     const v = activeVehicle(); if (!v) return null;
+    pre = typeof pre === 'object' && pre ? pre : {};
     return {
       title: 'Service & parts',
       body: `<form id="fService" data-form="service" data-autosum="service" novalidate>
-        ${field('What was done', `<input class="mc-input" name="title" list="svcTitles" placeholder="General service" autocapitalize="sentences" autofocus><datalist id="svcTitles">${SERVICE_TITLES.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`)}
-        <div class="field-row">${field('Parts', moneyInput('parts'))}${field('Labour', moneyInput('labour'))}</div>
+        ${field('What was done', `<input class="mc-input" name="title" list="svcTitles" placeholder="General service" autocapitalize="sentences" value="${esc(pre.title || '')}" ${pre.title ? '' : 'autofocus'}><datalist id="svcTitles">${SERVICE_TITLES.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`)}
+        <div class="field-row">${field('Parts', moneyInput('parts', pre.parts ?? ''))}${field('Labour', moneyInput('labour', pre.labour ?? ''))}</div>
         <div class="summary-pill"><span>Total</span><span data-sum class="num">${moneyPlain(0)}</span></div>
         <div class="field-row">${field('Odometer', kmInput('odo', v.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}</div>
         ${(v.components || []).length ? `<span class="mc-label">Also mark as done</span><div class="check-list">${v.components.map(c => `<label class="check-row"><input type="checkbox" name="comp" value="${esc(c.id)}"> ${esc(c.name)}</label>`).join('')}</div>` : ''}
@@ -1257,18 +1309,20 @@ const SHEETS = {
       actions: saveBar('fService')
     };
   },
-  bill() {
+  bill(pre) {
     const v = activeVehicle(); if (!v) return null;
+    pre = typeof pre === 'object' && pre ? pre : {};
+    const pt = pre.type || 'other';
     return {
       title: 'Bill or receipt',
       body: `<form id="fBill" data-form="bill" novalidate>
         <label class="photo-pick" id="photoPick"><input type="file" accept="image/*" capture="environment" hidden data-photo>
           <span class="mc-row-lead neutral">${ic('camera')}</span><span class="mc-row-main"><span class="mc-row-title" style="font-size:16px">Photo (optional)</span><span class="mc-row-sub" style="white-space:normal">For reference while you type. It isn’t saved.</span></span></label>
         <span class="mc-label">Type</span>
-        <div class="mc-seg" role="group" aria-label="Type" style="margin-bottom:16px">${['fuel', 'service', 'trip', 'other'].map((t, i) => `<button type="button" data-act="segPick" data-name="type" data-val="${t}" aria-pressed="${i === 3}">${TYPE_LABEL[t]}</button>`).join('')}</div>
-        <input type="hidden" name="type" value="other">
-        ${field('Description', inputHTML('title', { placeholder: 'Parking, toll, helmet…', extra: 'autocapitalize="sentences"' }))}
-        ${field('Amount', moneyInput('amount'))}
+        <div class="mc-seg" role="group" aria-label="Type" style="margin-bottom:16px">${['fuel', 'service', 'trip', 'other'].map(t => `<button type="button" data-act="segPick" data-name="type" data-val="${t}" aria-pressed="${t === pt}">${TYPE_LABEL[t]}</button>`).join('')}</div>
+        <input type="hidden" name="type" value="${pt}">
+        ${field('Description', inputHTML('title', { value: pre.title || '', placeholder: 'Parking, toll, helmet…', extra: 'autocapitalize="sentences"' }))}
+        ${field('Amount', moneyInput('amount', pre.amount ?? ''))}
         <div class="field-row">${field('Odometer', kmInput('odo', v.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}</div>
       </form>`,
       actions: saveBar('fBill'),
@@ -1333,7 +1387,8 @@ const SHEETS = {
           <label class="check-row"><input type="checkbox" name="full" ${l.isFull !== false ? 'checked' : ''}> Full tank</label>` : ''}
         ${l.type === 'service' && (l.partsCost || l.laborCost) ? `<p class="mc-hint">Parts ${moneyPlain(l.partsCost || 0)} · Labour ${moneyPlain(l.laborCost || 0)}</p>` : ''}
         ${l.notes ? `<p class="mc-hint" style="margin-top:8px">Notes: ${esc(l.notes)}</p>` : ''}
-      </form>`,
+      </form>
+      <button class="mc-btn mc-btn-text" style="padding:0;margin-top:8px" data-act="repeatLog" data-id="${esc(l.id)}">${ic('refresh')}Log this again today</button>`,
       actions: `<button class="mc-btn mc-btn-text danger" type="button" data-act="deleteLog" data-id="${esc(l.id)}" style="flex:0 0 auto">${ic('trash')}Delete</button><button class="mc-btn mc-btn-primary" type="submit" form="fEditLog">Save</button>`
     };
   },
@@ -1468,6 +1523,18 @@ const SHEETS = {
       actions: saveBar('fFirebase', 'Save & reconnect')
     };
   },
+  rowActions(id) {
+    const l = logs.find(x => x.id === id); if (!l) return null;
+    return {
+      title: esc(l.title || TYPE_LABEL[l.type] || 'Entry'), form: false,
+      body: `<p class="lead">${fmtDate(l.date)} · ${money(l.amount)}${l.odometer ? ` · ${fmtInt(l.odometer)} km` : ''}</p>
+        <ul class="mc-list">
+          <li><button class="mc-row" data-act="sheetSwap" data-sheet="editLog" data-arg="${esc(l.id)}"><span class="mc-row-lead neutral">${ic('edit')}</span><span class="mc-row-main"><span class="mc-row-title">Edit</span></span>${ic('chev', 'mc-chev')}</button></li>
+          <li><button class="mc-row" data-act="repeatLog" data-id="${esc(l.id)}"><span class="mc-row-lead">${ic('refresh')}</span><span class="mc-row-main"><span class="mc-row-title">Log again today</span><span class="mc-row-sub">Same amount, today’s date</span></span>${ic('chev', 'mc-chev')}</button></li>
+          <li><button class="mc-row" data-act="deleteLog" data-id="${esc(l.id)}" style="color:var(--danger)"><span class="mc-row-lead danger">${ic('trash')}</span><span class="mc-row-main"><span class="mc-row-title">Delete</span><span class="mc-row-sub">You can undo this</span></span></button></li>
+        </ul>`
+    };
+  },
   confirm(o) {
     return {
       title: esc(o.title), form: false,
@@ -1507,6 +1574,7 @@ function addLog(entry) {
   const log = { id: uid('l_'), profileId: activeProfileId, vehicleId: v.id, ...entry };
   logs.unshift(log);
   if (log.odometer > (v.odometer || 0)) v.odometer = log.odometer;
+  ui.flashId = log.id;
   return log;
 }
 function finishSave(msg) {
@@ -1527,6 +1595,9 @@ const FORMS = {
     if (r.odometer < (v.odometer || 0) - 50000) r.odometer = v.odometer;
     const log = addLog({ type: r.type, title: r.title, date: todayISO(), odometer: r.odometer, amount: r.amount, litres: r.litres || 0, isFull: true });
     persist(); render();
+    const btn = $('.ql-actions .mc-btn-primary');
+    if (btn) { btn.classList.add('done'); btn.innerHTML = `${ic('check')}Saved`; setTimeout(() => { if (btn.isConnected) { btn.classList.remove('done'); btn.innerHTML = `${ic('check')}Save`; } }, 1400); }
+    vibrate(10);
     toast(`${TYPE_LABEL[r.type]} · ${moneyPlain(r.amount)} saved`, { tick: true, action: 'Undo', onAction: () => undoAdd(log.id) });
   },
   fuel(form) {
@@ -1655,6 +1726,15 @@ const FORMS = {
   }
 };
 
+function repeatLog(id) {
+  const l = logs.find(x => x.id === id); if (!l) return;
+  if (l.vehicleId !== activeVehicleId && vehicles.some(v => v.id === l.vehicleId)) activeVehicleId = l.vehicleId;
+  const top = stack[stack.length - 1];
+  const replace = !!(top && top.type === 'sheet');
+  if (l.type === 'fuel') openSheet('fuel', { amount: l.amount }, { replace });
+  else if (l.type === 'service') openSheet('service', { title: l.title, parts: l.partsCost ?? l.amount, labour: l.laborCost ?? '' }, { replace });
+  else openSheet('bill', { type: l.type === 'trip' ? 'trip' : 'other', title: l.title, amount: l.amount }, { replace });
+}
 function undoAdd(id) {
   logs = logs.filter(l => l.id !== id);
   persist(); render(); toast('Removed');
@@ -1740,6 +1820,7 @@ const ACTIONS = {
   },
   theme: el => { localStorage.setItem(key('theme'), el.dataset.theme); applyTheme(); render(); },
   voice: () => startVoice(),
+  repeatLog: el => repeatLog(el.dataset.id),
   qlExample: el => { const i = $('#quickInput'); if (!i) return; i.value = el.dataset.text; quickPreview(i.value); i.focus(); },
   ics: el => downloadICS(el.dataset.kind),
   print: () => { buildPrint(); closeTopSheet(true); setTimeout(() => window.print(), 350); },
@@ -1821,33 +1902,156 @@ function startVoice() {
   rec.start();
 }
 
-// ---------- Swipe-to-delete on history rows ----------
+// ---------- Row gestures: swipe left = delete, swipe right = repeat, press and hold = actions ----------
 let sw = null, swipeJustHappened = false;
+const suppressClick = () => { swipeJustHappened = true; setTimeout(() => { swipeJustHappened = false; }, 80); };
 document.addEventListener('pointerdown', e => {
   const row = e.target.closest('[data-swipe]');
-  if (!row || e.pointerType === 'mouse') return;
-  sw = { row, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId };
+  if (!row || e.button > 0) return;
+  sw = { row, wrap: row.parentElement, x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId, armed: false, touch: e.pointerType !== 'mouse' };
+  sw.hold = setTimeout(() => {
+    if (!sw || sw.on) return;
+    const id = row.dataset.swipe; row.classList.remove('pressing');
+    sw = null; suppressClick(); vibrate(15);
+    openSheet('rowActions', id);
+  }, 520);
+  setTimeout(() => { if (sw && !sw.on && sw.row === row) row.classList.add('pressing'); }, 120);
 });
 document.addEventListener('pointermove', e => {
   if (!sw) return;
   const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
   if (!sw.on) {
-    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { sw.on = true; sw.row.classList.add('moving'); try { sw.row.setPointerCapture(sw.id); } catch (_) {} }
-    else if (Math.abs(dy) > 10) { sw = null; return; } else return;
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.2 && sw.touch) {
+      sw.on = true; clearTimeout(sw.hold); sw.row.classList.remove('pressing'); sw.row.classList.add('moving');
+      try { sw.row.setPointerCapture(sw.id); } catch (_) {}
+    } else if (Math.hypot(dx, dy) > 10) { clearTimeout(sw.hold); sw.row.classList.remove('pressing'); sw = null; return; }
+    else return;
   }
-  sw.dx = Math.min(0, Math.max(-180, dx));
+  sw.dx = Math.max(-180, Math.min(180, dx));
+  sw.wrap.dataset.dir = sw.dx < 0 ? 'left' : 'right';
+  const armed = Math.abs(sw.dx) > 96;
+  if (armed !== sw.armed) { sw.armed = armed; sw.wrap.classList.toggle('armed', armed); if (armed) vibrate(6); }
   sw.row.style.transform = `translateX(${sw.dx}px)`;
 });
 function swipeEnd() {
-  if (!sw) return; const { row, dx, on } = sw; sw = null;
+  if (!sw) return; const { row, wrap, dx, on, hold } = sw; sw = null;
+  clearTimeout(hold); row.classList.remove('pressing');
   if (!on) return;
-  swipeJustHappened = true; setTimeout(() => { swipeJustHappened = false; }, 60);
-  row.classList.remove('moving');
-  if (dx < -96) { row.style.transform = 'translateX(-100%)'; setTimeout(() => deleteLogWithUndo(row.dataset.swipe), 200); }
-  else row.style.transform = '';
+  suppressClick();
+  row.classList.remove('moving'); wrap.classList.remove('armed');
+  const id = row.dataset.swipe;
+  if (dx < -96) { row.style.transform = 'translateX(-100%)'; setTimeout(() => deleteLogWithUndo(id), 200); }
+  else { row.style.transform = ''; if (dx > 96) setTimeout(() => repeatLog(id), 150); }
 }
 document.addEventListener('pointerup', swipeEnd);
 document.addEventListener('pointercancel', swipeEnd);
+
+// ---------- Swipe the Home overview sideways to switch vehicle ----------
+let vs = null;
+document.addEventListener('pointerdown', e => {
+  if (ui.detail || ui.tab !== 'home' || e.pointerType === 'mouse' || stack.length) return;
+  if (!e.target.closest('#vSwipe, [data-vswipe]') || profileVehicles().length < 2) return;
+  vs = { x: e.clientX, y: e.clientY, dx: 0, on: false, id: e.pointerId, els: $$('#vSwipe, [data-vswipe]') };
+});
+document.addEventListener('pointermove', e => {
+  if (!vs) return;
+  const dx = e.clientX - vs.x, dy = e.clientY - vs.y;
+  if (!vs.on) {
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) { vs.on = true; vs.els.forEach(el => el.classList.add('dragging')); }
+    else if (Math.abs(dy) > 10) { vs = null; return; } else return;
+  }
+  vs.dx = dx * 0.6;
+  vs.els.forEach(el => { el.style.transform = `translateX(${vs.dx}px)`; el.style.opacity = String(1 - Math.min(0.5, Math.abs(vs.dx) / 300)); });
+});
+function vEnd() {
+  if (!vs) return; const { dx, on, els } = vs; vs = null;
+  if (!on) return;
+  suppressClick();
+  els.forEach(el => { el.classList.remove('dragging'); el.style.transform = ''; el.style.opacity = ''; });
+  if (Math.abs(dx) < 50) return;
+  const pv = profileVehicles(); const i = pv.findIndex(v => v.id === activeVehicleId);
+  const next = pv[(i + (dx < 0 ? 1 : -1) + pv.length) % pv.length];
+  activeVehicleId = next.id; saveLocal(); pushToCloud(); vibrate(8);
+  render({ motion: dx < 0 ? 'mc-slide-l' : 'mc-slide-r' });
+}
+document.addEventListener('pointerup', vEnd);
+document.addEventListener('pointercancel', vEnd);
+
+// ---------- Pull down to refresh (sync + check for an app update) ----------
+const ptr = { y0: null, dy: 0, busy: false };
+document.addEventListener('touchstart', e => {
+  if (ptr.busy || stack.length || window.scrollY > 0 || e.touches.length > 1 || e.target.closest('textarea, input, .chips')) return;
+  ptr.y0 = e.touches[0].clientY; ptr.x0 = e.touches[0].clientX; ptr.dy = 0; ptr.on = false;
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (ptr.y0 === null) return;
+  const dy = e.touches[0].clientY - ptr.y0, dx = e.touches[0].clientX - ptr.x0;
+  if (!ptr.on) { if (dy > 8 && dy > Math.abs(dx) && window.scrollY <= 0) ptr.on = true; else if (Math.abs(dx) > 8 || dy < -4) { ptr.y0 = null; return; } else return; }
+  if (e.cancelable) e.preventDefault();
+  ptr.dy = Math.min(140, dy * 0.5);
+  const el = $('#ptr'); el.style.opacity = String(Math.min(1, ptr.dy / 70));
+  el.style.transform = `translateY(${ptr.dy}px) rotate(${ptr.dy * 3}deg)`;
+  if (ptr.dy >= 70 && !ptr.armed) { ptr.armed = true; vibrate(6); } else if (ptr.dy < 70) ptr.armed = false;
+}, { passive: false });
+document.addEventListener('touchend', () => {
+  if (ptr.y0 === null) return; ptr.y0 = null;
+  const el = $('#ptr');
+  if (!ptr.on) return;
+  if (ptr.dy < 70) { el.style.transition = 'transform .2s, opacity .2s'; el.style.transform = ''; el.style.opacity = '0'; setTimeout(() => el.style.transition = '', 220); return; }
+  ptr.busy = true; ptr.armed = false; el.classList.add('spin'); el.style.transform = 'translateY(70px)';
+  refreshApp().finally(() => {
+    el.classList.remove('spin'); el.style.transition = 'transform .25s, opacity .25s'; el.style.transform = ''; el.style.opacity = '0';
+    setTimeout(() => { el.style.transition = ''; ptr.busy = false; }, 260);
+  });
+});
+async function refreshApp() {
+  const wait = new Promise(r => setTimeout(r, 700));
+  let msg = 'Up to date';
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) { await reg.update(); if (reg.installing || reg.waiting) msg = 'Update downloaded. It’ll load next time you open the app.'; }
+  } catch (_) {}
+  if (cloud.user) { if (cloud.unsub) attachCloud(cloud.user.uid); msg = navigator.onLine ? 'Synced' : 'Offline — will sync later'; }
+  await wait;
+  ui.animate = true; render();
+  toast(msg, { tick: msg === 'Up to date' || msg === 'Synced' });
+}
+
+// ---------- Edge swipe back on pushed screens (installed app has no browser back gesture) ----------
+const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+let edge = null;
+document.addEventListener('pointerdown', e => {
+  if (!STANDALONE || !ui.detail || stack[stack.length - 1]?.type !== 'detail' || e.clientX > 24 || e.pointerType === 'mouse') return;
+  edge = { x: e.clientX, y: e.clientY, dx: 0, on: false };
+});
+document.addEventListener('pointermove', e => {
+  if (!edge) return;
+  const dx = e.clientX - edge.x, dy = e.clientY - edge.y;
+  if (!edge.on) { if (dx > 10 && dx > Math.abs(dy)) { edge.on = true; $('#screen').classList.add('edge-drag'); } else if (Math.abs(dy) > 10) { edge = null; return; } else return; }
+  edge.dx = Math.max(0, dx);
+  $('#screen').style.transform = `translateX(${edge.dx}px)`;
+});
+function edgeEnd() {
+  if (!edge) return; const { dx, on } = edge; edge = null;
+  if (!on) return;
+  suppressClick();
+  const s = $('#screen'); s.classList.remove('edge-drag');
+  if (dx > 90) { s.style.transform = ''; goBack(1); }
+  else { s.classList.add('edge-settle'); s.style.transform = ''; setTimeout(() => s.classList.remove('edge-settle'), 240); }
+}
+document.addEventListener('pointerup', edgeEnd);
+document.addEventListener('pointercancel', edgeEnd);
+
+// ---------- One-time gesture tips ----------
+function maybeTip() {
+  const tips = JSON.parse(localStorage.getItem(key('tips')) || '{}');
+  let t = null;
+  if (ui.tab === 'history' && !tips.rows && logs.some(l => l.vehicleId === activeVehicleId)) { t = 'rows'; tips.rows = 1; }
+  else if (ui.tab === 'home' && !tips.vehicles && profileVehicles().length > 1) { t = 'vehicles'; tips.vehicles = 1; }
+  if (!t) return;
+  localStorage.setItem(key('tips'), JSON.stringify(tips));
+  setTimeout(() => toast(t === 'rows' ? 'Tip: swipe an entry left to delete it, right to log it again, or press and hold for more.' : 'Tip: swipe the overview sideways to switch vehicles. Pull down to sync.'), 900);
+}
 
 // ---------- FAB shrinks while scrolling down ----------
 let lastY = 0;
