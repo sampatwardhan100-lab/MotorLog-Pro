@@ -1,5 +1,5 @@
 // MotorLog Pro service worker: the app opens offline after the first visit.
-const VERSION = 'motorlog-v5.0';
+const VERSION = 'motorlog-v5.1';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const SCOPE_PATH = new URL('./', self.location).pathname;
 
@@ -16,8 +16,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const own = url.origin === self.location.origin;
-  // The beta (/beta/) and the previous version (/v4/) look after themselves.
-  if (own && /\/(beta|v4)\//.test(url.pathname)) return;
+  // The beta (/beta/) and previous versions (/v4/, /v5/) look after themselves.
+  if (own && /\/(beta|v4|v5)\//.test(url.pathname)) return;
 
   if (req.mode === 'navigate') {
     const isApp = own && (url.pathname === SCOPE_PATH || url.pathname === SCOPE_PATH + 'index.html');
