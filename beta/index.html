@@ -394,6 +394,15 @@ body.offline .mc-banner.offline-only { display:flex; }
 .svc-auto[hidden] { display:none; }
 .calc-explain { margin-bottom:var(--space-4); }
 @keyframes mc-fade { from { opacity:0 } to { opacity:1 } }
+
+/* First visit: sign-in page, then add your vehicle */
+body.starting #nav, body.starting #fab { display:none !important; }
+.start { min-height:70vh; display:flex; flex-direction:column; justify-content:center; max-width:420px; margin:0 auto; padding:24px 4px; }
+.start-logo { width:88px; height:88px; border-radius:22px; margin:0 auto 20px; display:block; box-shadow:0 8px 24px rgba(0,0,0,.15); }
+.start-title { font-size:30px; font-weight:800; text-align:center; margin:0 0 8px; letter-spacing:-.02em; }
+.start-lead { text-align:center; color:var(--text-2, var(--muted)); margin:0 0 28px; line-height:1.45; }
+.start-wait { min-height:60vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; }
+.mc-row-lead.warn { background:color-mix(in srgb, #dc2626 14%, transparent); color:#dc2626; }
 </style>
 </head>
 <body>
@@ -418,7 +427,7 @@ body.offline .mc-banner.offline-only { display:flex; }
 // MotorLog Pro 5.0 beta — rebuilt on the Mobile Core design system
 // Data model is the same as v4.x; beta keeps its own storage and cloud copy.
 // ============================================================
-const APP_VERSION = '5.2 beta 1';
+const APP_VERSION = '5.3 beta 1';
 const NS = 'motolog_beta_';     // beta storage
 const LIVE = 'motolog_v3_';     // live app storage (read-only here)
 const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -576,7 +585,11 @@ function sampleGarage() {
 
 function loadState() {
   const vs = readJSON(key('vehicles'), null);
-  if (!vs) { sampleGarage(); saveLocal(); return false; }
+  if (!vs) {                       // first visit: an empty garage, no sample vehicles
+    profiles = [newProfile()]; activeProfileId = profiles[0].id;
+    vehicles = []; logs = []; activeVehicleId = null; loadCalc();
+    saveLocal(); return false;
+  }
   profiles = readJSON(key('profiles'), []) || [];
   if (!profiles.length) profiles = [newProfile()];
   vehicles = vs;
@@ -670,7 +683,7 @@ function economySegments(vLogs) {
     litres += f.litres;
     if (full) {
       const km = f.odometer - anchor.odometer;
-      if (km > 0 && litres > 0) out.push({ odometer: f.odometer, date: f.date, km, litres, kmpl: km / litres });
+      if (km > 0 && litres > 0) out.push({ id: f.id, from: anchor.id, odometer: f.odometer, date: f.date, km, litres, kmpl: km / litres, skip: !!f.skipMileage });
       anchor = f; litres = 0;
     }
   });
@@ -678,7 +691,11 @@ function economySegments(vLogs) {
 }
 function vehicleStats(v) {
   const vl = logs.filter(l => l.vehicleId === v.id);
-  const seg = economySegments(vl);
+  // A tank far beyond what the vehicle can do (a missed fill-up, a wrong odometer reading, a partial fill
+  // marked full) is left out automatically, so one bad entry can't wreck the average.
+  const fac = v.claimedMileage || 0;
+  const allSeg = economySegments(vl).map(x => ({ ...x, auto: !x.skip && fac > 0 && (x.kmpl > fac * 1.8 || x.kmpl < fac * 0.4) }));
+  const seg = allSeg.filter(x => !x.skip && !x.auto);
   const km = seg.reduce((s, x) => s + x.km, 0), lit = seg.reduce((s, x) => s + x.litres, 0);
   const measured = km > 0 && lit > 0 ? km / lit : null;
   const manual = v.mileageMode === 'manual' && v.mileageManual > 0;
@@ -694,7 +711,7 @@ function vehicleStats(v) {
   const range = v.tankCapacity > 0 ? Math.round(Math.max(0, v.tankCapacity - (v.category === 'car' ? 7 : 3)) * eff) : 0;
   const month = todayISO().slice(0, 7);
   const monthSpend = vl.filter(l => (l.date || '').startsWith(month)).reduce((s, l) => s + (l.amount || 0), 0);
-  return { seg, mileage, measured, manual, spend, cpk, cpkKm, costed, range, monthSpend };
+  return { seg, allSeg, mileage, measured, manual, spend, cpk, cpkKm, costed, range, monthSpend };
 }
 function wearStatus(v, c) {
   const kmUsed = Math.max(0, (v.odometer || 0) - (c.lastKm || 0));
@@ -789,6 +806,9 @@ function render(opts = {}) {
   const v = activeVehicle();
   if (v && ui.lastVehicle !== v.id) { ui.animate = true; ui.lastVehicle = v.id; }
   let html = '';
+  const starting = startMode() || !v;
+  if (starting) { ui.detail = null; ui.tab = 'home'; }
+  document.body.classList.toggle('starting', startMode());
   if (ui.detail) html = screenVehicle(ui.detail);
   else if (ui.tab === 'home') html = screenHome();
   else if (ui.tab === 'history') html = screenHistory();
@@ -859,10 +879,39 @@ function emptyState(icon, title, text, act, label) {
 }
 
 // ---------- HOME ----------
+// Brand-new visitor, not signed in and no vehicles: a sign-in page instead of the app
+const startMode = () => !cloud.user && !vehicles.length && !localStorage.getItem(key('local_ok'));
+function screenStart() {
+  const joining = !!localStorage.getItem(key('pendingJoin'));
+  return `<div class="start">
+    <img class="start-logo" src="../icons/icon.svg" alt="" width="88" height="88">
+    <h1 class="start-title">MotorLog Pro</h1>
+    <p class="start-lead">${joining ? 'Sign in to accept the vehicle that was shared with you.' : 'Fuel, service and running costs for your bikes, scooters and cars. Synced across your devices and shareable with family.'}</p>
+    <button class="mc-btn mc-btn-primary mc-btn-block" data-act="sheet" data-sheet="signIn" data-arg="login">Sign in</button>
+    <button class="mc-btn mc-btn-block" style="margin-top:12px" data-act="sheet" data-sheet="signIn" data-arg="signup">Create account</button>
+    ${joining ? '' : `<button class="mc-btn mc-btn-text mc-btn-block" style="margin-top:20px" data-act="useLocal">Use without an account</button>
+    <p class="mc-hint" style="text-align:center">Without an account, your data stays on this device only.</p>`}
+  </div>`;
+}
+function screenFirstVehicle() {
+  const cat = ui.addCat || 'bike';
+  const list = Object.entries(PRESETS).filter(([, p]) => p.category === cat);
+  return `<h2 class="mc-largetitle">Add your vehicle</h2>
+    <p class="mc-hint" style="margin:-4px 0 16px">${cloud.user ? `Signed in as ${esc(cloud.email)}. ` : ''}Pick yours from the list, or enter its details yourself.</p>
+    <div class="mc-seg" role="group" aria-label="Type" style="margin-bottom:16px">
+      ${[['bike', 'Motorcycle'], ['scooter', 'Scooter'], ['car', 'Car']].map(([k, l]) => `<button data-act="firstCat" data-cat="${k}" aria-pressed="${k === cat}">${l}</button>`).join('')}</div>
+    <button class="mc-btn mc-btn-primary mc-btn-block" style="margin-bottom:16px" data-act="sheet" data-sheet="vehicleForm" data-arg="new:${cat}">${ic('edit')}Enter details myself</button>
+    <ul class="mc-list">${list.map(([k, p]) => `<li><button class="mc-row" data-act="addPreset" data-key="${k}">
+      <span class="mc-row-lead neutral">${ic(catIcon(p.category))}</span>
+      <span class="mc-row-main"><span class="mc-row-title">${esc(p.makeModel)}</span><span class="mc-row-sub">${p.tank ? fmtNum(p.tank) + ' L tank · ' : ''}${fmtNum(p.mileage)} km/L claimed</span></span>
+      ${ic('plus', 'mc-chev')}</button></li>`).join('')}</ul>`;
+}
 function screenHome() {
   const v = activeVehicle();
   setAppBar(v ? v.makeModel : 'MotorLog', { actions: homeActions() });
-  if (!v) return `<h2 class="mc-largetitle">MotorLog</h2>${banners()}${emptyState('bike', 'No vehicles yet', 'Add your bike, scooter or car to start logging.', 'data-act="sheet" data-sheet="vehicleAdd"', 'Add vehicle')}`;
+  if (startMode()) { setAppBar('MotorLog', {}); return screenStart(); }
+  if (!v && cloud.user && !cloud.ownReady) return `<div class="start-wait"><span class="mc-spin"></span><p class="mc-hint">Loading your garage…</p></div>`;
+  if (!v) { setAppBar('Add vehicle', {}); return screenFirstVehicle(); }
   const st = vehicleStats(v);
   const delta = st.mileage ? st.mileage - v.claimedMileage : null;
   const recent = vehicleLogs(v).slice(0, 4);
@@ -883,11 +932,11 @@ function screenHome() {
         <span class="mc-stat-value"><span data-count="${v.odometer || 0}" data-key="odo-${esc(v.id)}">${fmtInt(v.odometer)}</span><small>km</small></span>
         <span class="mc-stat-delta">Tap to update</span>
       </button>
-      <div class="mc-stat">
+      <button class="mc-stat" data-act="sheet" data-sheet="mileage" data-arg="${esc(v.id)}" aria-label="Mileage. Tap to see each tank or set it yourself">
         <span class="mc-stat-label">${ic('drop')}Mileage</span>
         <span class="mc-stat-value">${st.mileage ? `<span data-count="${st.mileage.toFixed(1)}" data-dp="1" data-key="mil-${esc(v.id)}">${fmtNum(st.mileage)}</span>` : '—'}<small>km/L</small></span>
-        <span class="mc-stat-delta ${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${st.manual ? 'Set manually' : delta === null ? `Factory ${fmtNum(v.claimedMileage)}` : `${delta >= 0 ? '+' : '−'}${fmtNum(Math.abs(delta))} vs factory`}</span>
-      </div>
+        <span class="mc-stat-delta ${st.manual || delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${st.manual ? 'Set by you · tap to change' : delta === null ? 'Tap to set' : `${delta >= 0 ? '+' : '−'}${fmtNum(Math.abs(delta))} vs factory`}</span>
+      </button>
       <div class="mc-stat">
         <span class="mc-stat-label">${ic('coins')}Cost per km</span>
         <span class="mc-stat-value">${st.cpk ? money(st.cpk, 2) : '—'}</span>
@@ -1403,7 +1452,10 @@ function autosum(form) {
   const kind = form.dataset.autosum, out = $('[data-sum]', form);
   if (!out) return;
   const f = n => num(form.elements[n]?.value);
-  if (kind === 'fuel') { const r = f('rate') || getFuelRate(); out.textContent = f('amount') > 0 ? `${fmtNum(f('amount') / r, 2)} litres` : '— litres'; }
+  if (kind === 'fuel') {
+    const r = f('rate') || getFuelRate(), L = f('litres');
+    out.textContent = L > 0 ? `${fmtNum(L, 2)} litres${f('amount') > 0 ? ` · ${moneyPlain(f('amount') / L)}/L` : ''}` : f('amount') > 0 ? `${fmtNum(f('amount') / r, 2)} litres` : '— litres';
+  }
   if (kind === 'service') serviceSum(form, out);
   if (kind === 'trip') { const dist = f('end') - f('start'); out.textContent = `${dist > 0 ? fmtInt(dist) : 0} km · ${moneyPlain(f('fuel') + f('other'))}`; }
 }
@@ -1616,9 +1668,12 @@ const SHEETS = {
           ${field('Odometer', kmInput('odo', v.odometer || ''), pre.amount ? 'Update to today’s reading' : '')}
           ${field('Price per litre', moneyInput('rate', getFuelRate()))}
         </div>
-        ${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}
+        <div class="field-row">
+          ${field('Litres <small class="svc-auto">from pump</small>', `<span class="mc-input-affix suffix"><span>L</span>${inputHTML('litres', { mode: 'decimal', placeholder: 'Optional' })}</span>`)}
+          ${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}
+        </div>
         <label class="check-row"><input type="checkbox" name="full" checked> Filled the tank to full</label>
-        <p class="mc-hint">Full tanks are used to measure your real mileage. Partial fills are added to the next full one.</p>
+        <p class="mc-hint">Type the litres from the pump for exact mileage. Otherwise litres are worked out from amount ÷ price. Only full tanks measure mileage.</p>
       </form>`,
       actions: saveBar('fFuel', 'Save fill-up')
     };
@@ -1729,13 +1784,50 @@ const SHEETS = {
         ${l.type === 'service' ? serviceFields(svcPre(l)) : field('Amount', moneyInput('amount', l.amount ?? ''))}
         <div class="field-row">${field('Odometer', kmInput('odo', l.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: l.date || todayISO() }))}</div>
         ${l.type === 'fuel' ? `${field('Litres', `<span class="mc-input-affix suffix"><span>L</span>${inputHTML('litres', { mode: 'decimal', value: l.litres || '' })}</span>`)}
-          <label class="check-row"><input type="checkbox" name="full" ${l.isFull !== false ? 'checked' : ''}> Full tank</label>` : ''}
+          <label class="check-row"><input type="checkbox" name="full" ${l.isFull !== false ? 'checked' : ''}> Full tank</label>
+          <label class="check-row"><input type="checkbox" name="skipm" ${l.skipMileage ? 'checked' : ''}> Leave this tank out of mileage</label>` : ''}
         ${l.notes ? `<p class="mc-hint" style="margin-top:8px">Notes: ${esc(l.notes)}</p>` : ''}
         ${attachBlock()}
       </form>
       <button class="mc-btn mc-btn-text" style="padding:0;margin-top:8px" data-act="repeatLog" data-id="${esc(l.id)}">${ic('refresh')}Log this again today</button>`,
       actions: `<button class="mc-btn mc-btn-text danger" type="button" data-act="deleteLog" data-id="${esc(l.id)}" style="flex:0 0 auto">${ic('trash')}Delete</button><button class="mc-btn mc-btn-primary" type="submit" form="fEditLog">Save</button>`,
       onOpen(layer) { serviceModeWatch(layer); wireAttach(layer, l); }
+    };
+  },
+  mileage(vid) {
+    const v = vehicles.find(x => x.id === vid) || activeVehicle(); if (!v) return null;
+    const st = vehicleStats(v);
+    const canSet = !v._role || v._role === 'owner' || v._perm === 'manager';
+    const vals = st.seg.map(x => x.kmpl).sort((a, b) => a - b);
+    const med = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
+    const odd = x => x.auto || (!x.skip && med && vals.length >= 3 && Math.abs(x.kmpl - med) / med > 0.35);
+    const nAuto = st.allSeg.filter(x => x.auto).length;
+    const tanks = st.allSeg.slice().reverse();
+    return {
+      title: `Mileage · ${esc(v.makeModel)}`,
+      body: `<form id="fMileage" data-form="mileage" data-id="${esc(v.id)}" novalidate>
+        <div class="summary-pill"><span>${st.manual ? 'Set by you' : 'Measured'}</span><span class="num">${st.mileage ? fmtNum(st.mileage) + ' km/L' : '—'}</span></div>
+        <p class="mc-hint" style="margin:-8px 0 16px">Measured: ${st.measured ? `${fmtNum(st.measured)} km/L from ${st.seg.length} full tank${st.seg.length === 1 ? '' : 's'}` : 'needs two full-tank fill-ups'} · Factory: ${fmtNum(v.claimedMileage)} km/L</p>
+        ${canSet ? `<span class="mc-label">Mileage to use</span>
+          <div class="mc-seg" role="group" style="margin-bottom:12px">${[['auto', 'Measured'], ['manual', 'Set it myself']].map(([k, t]) => `<button type="button" data-act="segPick" data-name="mmode" data-val="${k}" aria-pressed="${k === (st.manual ? 'manual' : 'auto')}">${t}</button>`).join('')}</div>
+          <input type="hidden" name="mmode" value="${st.manual ? 'manual' : 'auto'}">
+          ${field('Your mileage', `<span class="mc-input-affix suffix"><span>km/L</span>${inputHTML('mman', { mode: 'decimal', value: v.mileageManual || '', placeholder: st.measured ? fmtNum(st.measured) : String(v.claimedMileage || '') })}</span>`, 'Typing a number here switches to “Set it myself”. Range uses it too.')}`
+        : `<p class="mc-hint">Only ${esc(v._ownerName || 'the owner')} can set this vehicle’s mileage.</p>`}
+      </form>
+      <h3 class="mc-section-label">Each tank</h3>
+      ${nAuto ? `<p class="mc-hint" style="margin:-4px 0 12px">${nAuto} tank${nAuto === 1 ? '' : 's'} left out automatically: far beyond what a ${esc(v.makeModel)} can do (factory ${fmtNum(v.claimedMileage)} km/L).</p>` : ''}
+      ${tanks.length ? `<ul class="mc-list">${tanks.map(x => `<li><button class="mc-row" data-act="sheetSwap" data-sheet="editLog" data-arg="${esc(x.id)}">
+          <span class="mc-row-lead ${odd(x) ? 'warn' : x.skip ? 'neutral' : ''}">${ic(odd(x) ? 'alert' : 'drop')}</span>
+          <span class="mc-row-main"><span class="mc-row-title">${x.skip || x.auto ? `<s>${fmtNum(x.kmpl)} km/L</s> left out` : `${fmtNum(x.kmpl)} km/L`}</span>
+          <span class="mc-row-sub">${fmtDate(x.date, { day: 'numeric', month: 'short' })} · ${fmtInt(x.km)} km on ${fmtNum(x.litres, 2)} L${x.auto ? ' · not possible, probably a missed fill-up' : odd(x) ? ' · looks wrong, check it' : ''}</span></span>
+          ${ic('chev', 'mc-chev')}</button></li>`).join('')}</ul>
+        <p class="mc-hint" style="margin-top:8px">A wrong odometer reading, a fill that wasn’t really full, or the wrong price per litre gives a wrong tank. Tap a tank to fix the fill-up or leave it out.</p>`
+      : `<p class="mc-hint">No full-tank pairs yet. Log two full-tank fill-ups to measure mileage, or set it yourself above.</p>`}`,
+      actions: canSet ? saveBar('fMileage') : `<button class="mc-btn mc-btn-primary mc-btn-block" data-act="closeSheet">Done</button>`,
+      onOpen(layer) {
+        const f = $('#fMileage', layer); if (!f || !f.elements.mman) return;
+        f.elements.mman.addEventListener('input', () => { if (f.elements.mman.value.trim()) { const b = $('[data-name="mmode"][data-val="manual"]', f); if (b && b.getAttribute('aria-pressed') !== 'true') ACTIONS.segPick(b); } });
+      }
     };
   },
   calcPrefs() {
@@ -2076,15 +2168,17 @@ const FORMS = {
   },
   fuel(form) {
     const f = form.elements; clearErrors(form);
-    const amount = num(f.amount.value), rate = num(f.rate.value) || getFuelRate(), odo = parseInt(f.odo.value, 10);
+    const amount = num(f.amount.value), litresIn = num(f.litres && f.litres.value), odo = parseInt(f.odo.value, 10);
+    const rate = litresIn > 0 && amount > 0 ? amount / litresIn : (num(f.rate.value) || getFuelRate());
     let ok = true;
     if (!(amount > 0)) { setError(form, 'amount', 'Enter what you paid.'); ok = false; }
     if (!(odo >= 0)) { setError(form, 'odo', 'Enter the odometer reading.'); ok = false; }
     if (!ok) return;
-    localStorage.setItem(key('fuel_rate'), String(rate));
+    localStorage.setItem(key('fuel_rate'), String(+rate.toFixed(2)));
     const full = f.full.checked;
-    addLog({ type: 'fuel', title: full ? 'Full tank fill-up' : 'Partial refill', date: f.date.value || todayISO(), odometer: odo, amount, litres: +(amount / rate).toFixed(2), isFull: full });
-    finishSave(`Fill-up saved · ${fmtNum(amount / rate, 2)} L`);
+    const litres = litresIn > 0 ? +litresIn.toFixed(2) : +(amount / rate).toFixed(2);
+    addLog({ type: 'fuel', title: full ? 'Full tank fill-up' : 'Partial refill', date: f.date.value || todayISO(), odometer: odo, amount, litres, isFull: full });
+    finishSave(`Fill-up saved · ${fmtNum(litres, 2)} L`);
   },
   service(form) {
     const f = form.elements; clearErrors(form);
@@ -2140,11 +2234,21 @@ const FORMS = {
     }
     l.title = f.title.value.trim() || l.title; l.date = f.date.value || l.date;
     l.odometer = parseInt(f.odo.value, 10) || l.odometer;
-    if (l.type === 'fuel') { l.litres = num(f.litres.value) || l.litres; l.isFull = f.full.checked; }
+    if (l.type === 'fuel') { l.litres = num(f.litres.value) || l.litres; l.isFull = f.full.checked; if (f.skipm.checked) l.skipMileage = true; else delete l.skipMileage; }
     const v = vehicles.find(x => x.id === l.vehicleId);
     if (v && l.odometer > (v.odometer || 0)) v.odometer = l.odometer;
     commitFiles(form, l);
     finishSave('Entry updated');
+  },
+  mileage(form) {
+    const f = form.elements; clearErrors(form);
+    const v = vehicles.find(x => x.id === form.dataset.id); if (!v) return;
+    const man = num(f.mman.value);
+    if (f.mmode.value === 'manual' && !(man > 0)) { setError(form, 'mman', 'Enter the mileage in km/L.'); return; }
+    if (man > 0 && (man < 2 || man > 400)) { setError(form, 'mman', 'That doesn’t look right. Enter km/L, like 32.5.'); return; }
+    v.mileageMode = f.mmode.value === 'manual' ? 'manual' : 'auto';
+    v.mileageManual = man > 0 ? man : 0;
+    finishSave(v.mileageMode === 'manual' ? `Mileage set to ${fmtNum(man)} km/L` : 'Using measured mileage');
   },
   calcPrefs(form) {
     const f = form.elements; clearErrors(form);
@@ -2204,6 +2308,7 @@ const FORMS = {
       if (form.dataset.mode === 'signup') await m.createUserWithEmailAndPassword(cloud.auth, email, pass);
       else await m.signInWithEmailAndPassword(cloud.auth, email, pass);
       closeTopSheet(true);
+      setTimeout(() => render(), 320);
       toast('Signed in. Syncing your beta garage…', { tick: true });
     } catch (err) {
       if (btn) { btn.disabled = false; btn.textContent = form.dataset.mode === 'signup' ? 'Create account' : 'Sign in'; }
@@ -2286,6 +2391,8 @@ const ACTIONS = {
     const e = stack[stack.length - 1]; if (e) e.dirty = true;
   },
   presetCat: el => openSheet('vehicleAdd', el.dataset.cat, { replace: true }),
+  useLocal: () => { localStorage.setItem(key('local_ok'), '1'); render(); },
+  firstCat: el => { ui.addCat = el.dataset.cat; render(); },
   addPreset: el => {
     const v = { ...vehicleFromPreset(el.dataset.key, activeProfileId), _new: true };
     vehicles.push(v); activeVehicleId = v.id; ui.animate = true;
@@ -2369,7 +2476,7 @@ const ACTIONS = {
     } }),
   signOut: async () => {
     try { await cloud.mods.auth.signOut(cloud.auth); } catch (_) {}
-    closeTopSheet(true); toast('Signed out. Data stays on this phone.');
+    closeTopSheet(true); setTimeout(() => render(), 320); toast('Signed out. Data stays on this phone.');
   },
   share: el => {
     const v = vehicles.find(x => x.id === el.dataset.id); if (!v) return;
@@ -3439,7 +3546,8 @@ function start() {
   history.replaceState({ mcDepth: 0 }, '', '#' + ui.tab);
   render();
   const joining = !!localStorage.getItem(key('pendingJoin'));
-  if (!joining && (!existing || !localStorage.getItem(key('welcomed')))) { localStorage.setItem(key('welcomed'), '1'); setTimeout(() => openSheet('welcome'), 400); }
+  if (!joining && existing && vehicles.length && !localStorage.getItem(key('welcomed'))) setTimeout(() => openSheet('welcome'), 400);
+  localStorage.setItem(key('welcomed'), '1');
   if (joining) localStorage.setItem(key('welcomed'), '1');
   if (navigator.onLine || joining) ensureFirebase().catch(() => { setCloud('local'); if (joining) toast('Connect to the internet to accept the invite.'); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
