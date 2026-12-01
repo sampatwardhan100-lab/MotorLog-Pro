@@ -1,5 +1,5 @@
 // MotorLog Pro service worker: the app opens offline after the first visit.
-const VERSION = 'motorlog-v5.1';
+const VERSION = 'motorlog-v5.1.1';
 const SHELL = ['./', './index.html', './manifest.json', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 const SCOPE_PATH = new URL('./', self.location).pathname;
 
