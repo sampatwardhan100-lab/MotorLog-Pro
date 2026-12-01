@@ -365,6 +365,35 @@ body.offline .mc-banner.offline-only { display:flex; }
   #printArea th, #printArea td { text-align:left; padding:6px 4px; border-bottom:1px solid #ccc; }
   #printArea td.r, #printArea th.r { text-align:right; }
 }
+
+/* Bill & invoice attachments */
+.att { margin-bottom:var(--space-4); }
+.att-list { display:flex; flex-wrap:wrap; gap:var(--space-3); }
+.att-list:not(:empty) { margin-bottom:var(--space-3); }
+.att-item { position:relative; width:84px; }
+.att-open { display:block; width:84px; height:84px; padding:0; border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--surface-2, var(--surface)); cursor:pointer; }
+.att-open img { width:100%; height:100%; object-fit:cover; display:block; }
+.att-pdf { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:2px; color:var(--accent); }
+.att-pdf svg { width:30px; height:30px; } .att-pdf small { font-size:11px; font-weight:700; letter-spacing:.04em; }
+.att-name { display:block; font-size:11px; color:var(--text-2, var(--muted)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:4px; }
+.att-item.missing .att-open { border-style:dashed; } .att-item.missing .att-open::after { content:'Not synced yet'; display:flex; align-items:center; justify-content:center; height:100%; font-size:11px; text-align:center; color:var(--text-2, var(--muted)); }
+.att-x { position:absolute; top:-8px; right:-8px; width:28px; height:28px; border-radius:50%; border:0; padding:0; display:flex; align-items:center; justify-content:center; background:var(--text, #111); color:var(--surface, #fff); cursor:pointer; }
+.att-x::before { content:''; position:absolute; inset:-8px; } .att-x svg { width:14px; height:14px; }
+.att-add { display:flex; align-items:center; gap:var(--space-3); min-height:56px; padding:var(--space-3); border:1px dashed var(--border-strong); border-radius:var(--radius-sm); cursor:pointer; color:var(--accent); }
+.att-add[hidden] { display:none; }
+.att-add > span { display:flex; flex-direction:column; color:var(--text); } .att-add small { color:var(--text-2, var(--muted)); font-size:13px; }
+.att-count { display:inline-flex; align-items:center; gap:2px; } .att-count svg { width:13px; height:13px; }
+.att-view { position:fixed; inset:0; z-index:200; background:#000; display:flex; flex-direction:column; color:#fff; animation:mc-fade .18s ease; }
+.att-view-bar { display:flex; align-items:center; gap:8px; padding:calc(env(safe-area-inset-top) + 8px) 8px 8px; }
+.att-view-bar .mc-btn { color:#fff; } .att-view-close { width:48px; height:48px; border:0; background:transparent; color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; } .att-view-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.att-view-body { flex:1; display:flex; align-items:center; justify-content:center; overflow:auto; padding:8px 8px calc(env(safe-area-inset-bottom) + 8px); touch-action:pinch-zoom; }
+.att-view-body img { max-width:100%; max-height:100%; object-fit:contain; }
+.att-view-body .mc-hint { color:#ccc; text-align:center; max-width:320px; }
+.att-view-pdf { display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center; } .att-view-pdf svg { width:64px; height:64px; color:#fbbf24; }
+.svc-auto { font-weight:500; font-size:11px; color:var(--accent); margin-left:4px; text-transform:none; letter-spacing:0; }
+.svc-auto[hidden] { display:none; }
+.calc-explain { margin-bottom:var(--space-4); }
+@keyframes mc-fade { from { opacity:0 } to { opacity:1 } }
 </style>
 </head>
 <body>
@@ -389,7 +418,7 @@ body.offline .mc-banner.offline-only { display:flex; }
 // MotorLog Pro 5.0 beta — rebuilt on the Mobile Core design system
 // Data model is the same as v4.x; beta keeps its own storage and cloud copy.
 // ============================================================
-const APP_VERSION = '5.1 beta 4';
+const APP_VERSION = '5.2 beta 1';
 const NS = 'motolog_beta_';     // beta storage
 const LIVE = 'motolog_v3_';     // live app storage (read-only here)
 const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -463,6 +492,9 @@ const ICONS = {
   copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  clip: '<path d="M21 11.5 12.5 20a5 5 0 0 1-7-7L14 4.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
   beaker: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 14h10"/>'
@@ -552,6 +584,8 @@ function loadState() {
   activeProfileId = localStorage.getItem(key('active_prof')) || profiles[0].id;
   activeVehicleId = localStorage.getItem(key('active')) || null;
   vehicleOrder = readJSON(key('vorder'), []) || [];
+  loadCalc();
+  pendingFiles = readJSON(key('pfiles'), []) || [];
   normalize();
   return true;
 }
@@ -572,6 +606,8 @@ function saveLocal() {
     localStorage.setItem(key('active_prof'), activeProfileId || '');
     localStorage.setItem(key('active'), activeVehicleId || '');
     localStorage.setItem(key('vorder'), JSON.stringify(vehicleOrder));
+    localStorage.setItem(key('calc'), JSON.stringify(calc));
+    localStorage.setItem(key('pfiles'), JSON.stringify(pendingFiles));
   } catch (e) { toast('Couldn’t save on this device — storage is full.'); }
 }
 function persist() { pushToCloud(); saveLocal(); }   // save after the push, which may assign cloud ids
@@ -598,6 +634,32 @@ const activeVehicle = () => profileVehicles().find(v => v.id === activeVehicleId
 const vehicleLogs = v => logs.filter(l => l.vehicleId === v.id).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.odometer || 0) - (a.odometer || 0));
 function getFuelRate() { const r = num(localStorage.getItem(key('fuel_rate')), 0) || num(localStorage.getItem('motolog_last_fuel_rate'), 0); return r > 0 ? r : 104.2; }
 
+// ---------- Calculation settings ----------
+// cpk: what Cost per km counts (fuel | fuelsvc | all); dist: km it divides by (logged = since your first entry, odometer = whole reading)
+let calc = { cpk: 'all', dist: 'logged' };
+function loadCalc() { calc = { cpk: 'all', dist: 'logged', ...(readJSON(key('calc'), {}) || {}) }; }
+const CPK_LABEL = { fuel: 'Fuel only', fuelsvc: 'Fuel and service', all: 'All costs' };
+
+// ---------- Bill & invoice files (kept in IndexedDB on the device, copied to the cloud in pieces) ----------
+let pendingFiles = [];          // [{ fid, lid }] waiting to be uploaded
+const FILE_CHUNK = 700000;      // base64 characters per cloud document (under the 1 MB limit)
+const chunksFor = size => Math.max(1, Math.ceil(4 * Math.ceil(size / 3) / FILE_CHUNK));
+let fileDBp = null;
+function fileDB() {
+  return fileDBp || (fileDBp = new Promise((res, rej) => {
+    const r = indexedDB.open(NS + 'files', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('f');
+    r.onsuccess = () => res(r.result); r.onerror = () => { fileDBp = null; rej(r.error); };
+  }));
+}
+async function idb(mode, fn) {
+  const db = await fileDB();
+  return new Promise((res, rej) => { const tx = db.transaction('f', mode); const rq = fn(tx.objectStore('f')); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+}
+const fileGetLocal = id => idb('readonly', st => st.get(id)).catch(() => null);
+const filePutLocal = (id, rec) => idb('readwrite', st => st.put(rec, id));
+const fileDelLocal = id => idb('readwrite', st => st.delete(id)).catch(() => {});
+
 // ---------- Calculations ----------
 function economySegments(vLogs) {
   const fills = vLogs.filter(l => l.type === 'fuel' && l.litres > 0 && l.odometer).sort((a, b) => a.odometer - b.odometer);
@@ -618,14 +680,21 @@ function vehicleStats(v) {
   const vl = logs.filter(l => l.vehicleId === v.id);
   const seg = economySegments(vl);
   const km = seg.reduce((s, x) => s + x.km, 0), lit = seg.reduce((s, x) => s + x.litres, 0);
-  const mileage = km > 0 && lit > 0 ? km / lit : null;
+  const measured = km > 0 && lit > 0 ? km / lit : null;
+  const manual = v.mileageMode === 'manual' && v.mileageManual > 0;
+  const mileage = manual ? v.mileageManual : measured;
   const spend = vl.reduce((s, l) => s + (l.amount || 0), 0);
-  const cpk = v.odometer > 0 ? spend / v.odometer : 0;
+  const counts = l => calc.cpk === 'fuel' ? l.type === 'fuel' : calc.cpk === 'fuelsvc' ? (l.type === 'fuel' || l.type === 'service') : true;
+  const costed = vl.filter(counts).reduce((s, l) => s + (l.amount || 0), 0);
+  const odos = vl.map(l => l.odometer).filter(x => x > 0);
+  const loggedKm = odos.length ? Math.max(0, (v.odometer || 0) - Math.min(...odos)) : 0;
+  const cpkKm = calc.dist === 'odometer' ? (v.odometer || 0) : loggedKm;
+  const cpk = cpkKm > 0 ? costed / cpkKm : 0;
   const eff = mileage || v.claimedMileage || 0;
   const range = v.tankCapacity > 0 ? Math.round(Math.max(0, v.tankCapacity - (v.category === 'car' ? 7 : 3)) * eff) : 0;
   const month = todayISO().slice(0, 7);
   const monthSpend = vl.filter(l => (l.date || '').startsWith(month)).reduce((s, l) => s + (l.amount || 0), 0);
-  return { seg, mileage, spend, cpk, range, monthSpend };
+  return { seg, mileage, measured, manual, spend, cpk, cpkKm, costed, range, monthSpend };
 }
 function wearStatus(v, c) {
   const kmUsed = Math.max(0, (v.odometer || 0) - (c.lastKm || 0));
@@ -817,12 +886,12 @@ function screenHome() {
       <div class="mc-stat">
         <span class="mc-stat-label">${ic('drop')}Mileage</span>
         <span class="mc-stat-value">${st.mileage ? `<span data-count="${st.mileage.toFixed(1)}" data-dp="1" data-key="mil-${esc(v.id)}">${fmtNum(st.mileage)}</span>` : '—'}<small>km/L</small></span>
-        <span class="mc-stat-delta ${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${delta === null ? `Factory ${fmtNum(v.claimedMileage)}` : `${delta >= 0 ? '+' : '−'}${fmtNum(Math.abs(delta))} vs factory`}</span>
+        <span class="mc-stat-delta ${delta === null ? '' : delta >= 0 ? 'up' : 'down'}">${st.manual ? 'Set manually' : delta === null ? `Factory ${fmtNum(v.claimedMileage)}` : `${delta >= 0 ? '+' : '−'}${fmtNum(Math.abs(delta))} vs factory`}</span>
       </div>
       <div class="mc-stat">
         <span class="mc-stat-label">${ic('coins')}Cost per km</span>
-        <span class="mc-stat-value">${money(st.cpk, 2)}</span>
-        <span class="mc-stat-delta">${money(st.spend)} total</span>
+        <span class="mc-stat-value">${st.cpk ? money(st.cpk, 2) : '—'}</span>
+        <span class="mc-stat-delta">${calc.cpk === 'all' ? `${money(st.spend)} total` : `${money(st.costed)} ${calc.cpk === 'fuel' ? 'fuel' : 'fuel + service'}`}</span>
       </div>
       <div class="mc-stat">
         <span class="mc-stat-label">${ic('route')}Range</span>
@@ -938,6 +1007,7 @@ function logRow(l) {
   if (l.odometer) bits.push(`${fmtInt(l.odometer)} km`);
   if (l.litres) bits.push(`${fmtNum(l.litres, 2)} L${l.type === 'fuel' && l.isFull === false ? ' partial' : ''}`);
   const lv = vehicles.find(x => x.id === l.vehicleId);
+  if (l.files && l.files.length) bits.push(`<span class="att-count">${ic('clip')}${l.files.length}</span>`);
   if (l.byUid && isSharedVehicle(lv)) bits.push(l.byUid === meUid() ? 'by you' : `by ${esc(l.byName || 'member')}`);
   const isNew = ui.flashId === l.id;
   return `<li${isNew ? ' class="mc-new"' : ''}><div class="mc-sw"><span class="mc-swbg rep" aria-hidden="true">${ic('refresh')}Repeat</span><span class="mc-swbg del" aria-hidden="true">${ic('trash')}Delete</span>
@@ -950,7 +1020,7 @@ function logRow(l) {
 
 function economyChart(v, st) {
   const seg = st.seg.slice(-10);
-  const head = `<div class="card-head"><div><div class="card-title">${st.mileage ? `${fmtNum(st.mileage)} km/L average` : 'Mileage trend'}</div>
+  const head = `<div class="card-head"><div><div class="card-title">${st.measured ? `${fmtNum(st.measured)} km/L average` : 'Mileage trend'}</div>
     <div class="card-sub">Full tank to full tank, against the factory ${fmtNum(v.claimedMileage)} km/L</div></div></div>`;
   if (seg.length < 2) {
     return head + `<p class="card-sub" style="margin-top:12px">${seg.length === 1 ? 'One more full-tank fill-up and the trend appears here.' : 'Log two full-tank fill-ups to see your real mileage.'}</p>`;
@@ -1083,7 +1153,8 @@ function screenVehicle(id) {
     <h3 class="mc-section-label">Details</h3>
     <ul class="mc-list">
       ${spec('Odometer', `${fmtInt(v.odometer)} km`)}
-      ${spec('Real mileage', st.mileage ? `${fmtNum(st.mileage)} km/L` : 'Not enough data')}
+      ${spec('Real mileage', st.measured ? `${fmtNum(st.measured)} km/L` : 'Not enough data')}
+      ${st.manual ? spec('Mileage used', `${fmtNum(st.mileage)} km/L (manual)`) : ''}
       ${spec('Factory mileage', `${fmtNum(v.claimedMileage)} km/L`)}
       ${spec('Tank', v.tankCapacity > 0 ? `${fmtNum(v.tankCapacity)} L` : 'Electric / not set')}
       ${v.power ? spec('Power', esc(v.power)) : ''}
@@ -1157,6 +1228,7 @@ function screenProfile() {
         <span class="mc-input-affix"><span>${esc(p.currency || '₹')}</span><input class="mc-input" id="prefRate" type="text" inputmode="decimal" enterkeyhint="done" value="${getFuelRate()}"></span>
         <span class="mc-help">Used to work out litres from what you paid.</span></label>
     </div>
+    <ul class="mc-list" style="margin-top:12px">${actionRow('sliders', 'Calculations', `Mileage & cost per km · ${CPK_LABEL[calc.cpk]}`, 'calcPrefs')}</ul>
 
     <h3 class="mc-section-label">Your data</h3>
     <ul class="mc-list">
@@ -1194,6 +1266,7 @@ function pushEntry(entry) { stack.push(entry); history.pushState({ mcDepth: stac
 function goBack(n = 1) { if (stack.length) history.go(-Math.min(n, stack.length)); }
 
 window.addEventListener('popstate', e => {
+  if (closeFileView()) return;
   const target = (e.state && e.state.mcDepth) || 0;
   while (stack.length > target) {
     const top = stack[stack.length - 1];
@@ -1331,9 +1404,168 @@ function autosum(form) {
   if (!out) return;
   const f = n => num(form.elements[n]?.value);
   if (kind === 'fuel') { const r = f('rate') || getFuelRate(); out.textContent = f('amount') > 0 ? `${fmtNum(f('amount') / r, 2)} litres` : '— litres'; }
-  if (kind === 'service') out.textContent = moneyPlain(f('parts') + f('labour'));
+  if (kind === 'service') serviceSum(form, out);
   if (kind === 'trip') { const dist = f('end') - f('start'); out.textContent = `${dist > 0 ? fmtInt(dist) : 0} km · ${moneyPlain(f('fuel') + f('other'))}`; }
 }
+// Parts + labour + extras = total. Type the total yourself and the difference goes to extras
+// (a negative difference is a discount). Edit extras and the total follows again.
+const r2 = n => Math.round(n * 100) / 100;
+function serviceCosts(form) {
+  const el = form.elements, f = n => num(el[n] && el[n].value);
+  const parts = f('parts'), labour = f('labour');
+  if (form.dataset.svcMode === 'total' && el.total.value.trim() !== '') {
+    const total = f('total');
+    return { parts, labour, misc: r2(total - parts - labour), total, mode: 'total' };
+  }
+  const misc = f('misc');
+  return { parts, labour, misc, total: r2(parts + labour + misc), mode: 'misc' };
+}
+function serviceSum(form, out) {
+  const c = serviceCosts(form), el = form.elements;
+  if (c.mode === 'total') el.misc.value = c.misc ? String(c.misc) : '';
+  else el.total.placeholder = c.total ? String(c.total) : '0';
+  $$('[data-svc-auto]', form).forEach(b => { b.hidden = b.dataset.svcAuto !== c.mode; });
+  out.textContent = moneyPlain(c.total);
+  const note = $('[data-svc-note]', form);
+  if (note) note.textContent = c.misc < 0 ? `Includes a ${moneyPlain(-c.misc)} discount (total is less than parts + labour).`
+    : c.misc > 0 ? `Parts ${moneyPlain(c.parts)} + labour ${moneyPlain(c.labour)} + extras ${moneyPlain(c.misc)}` : '';
+}
+function svcPre(l) {
+  const parts = l.partsCost ?? '', labour = l.laborCost ?? '';
+  const misc = l.miscCost ?? (l.partsCost != null || l.laborCost != null ? r2((l.amount || 0) - (l.partsCost || 0) - (l.laborCost || 0)) : 0);
+  return l.partsCost == null && l.laborCost == null ? { parts: l.amount ?? '', labour: '', misc: '' } : { parts, labour, misc: misc || '' };
+}
+function costLines(l) {
+  const row = (k, val) => `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">${k}</span></span><span class="mc-row-trail">${money(val)}</span></div></li>`;
+  return (l.partsCost ? row('Parts', l.partsCost) : '') + (l.laborCost ? row('Labour', l.laborCost) : '') + (l.miscCost ? row(l.miscCost < 0 ? 'Discount' : 'Extras / misc', l.miscCost) : '');
+}
+function serviceFields(pre) {
+  return `<div class="field-row">${field('Parts', moneyInput('parts', pre.parts ?? ''))}${field('Labour', moneyInput('labour', pre.labour ?? ''))}</div>
+    <div class="field-row">${field('Extras / misc <small class="svc-auto" data-svc-auto="total" hidden>auto</small>', moneyInput('misc', pre.misc ?? '', 'data-svc-edit="misc"'))}${field('Invoice total <small class="svc-auto" data-svc-auto="misc">auto</small>', moneyInput('total', pre.total ?? '', 'data-svc-edit="total"'))}</div>
+    <div class="summary-pill"><span>Total</span><span data-sum class="num">${moneyPlain(0)}</span></div>
+    <p class="mc-hint" data-svc-note style="margin:-8px 0 16px"></p>`;
+}
+function serviceModeWatch(layer) {
+  const form = $('form[data-autosum="service"]', layer); if (!form) return;
+  form.addEventListener('input', e => {
+    const w = e.target.dataset && e.target.dataset.svcEdit; if (!w) return;
+    form.dataset.svcMode = w === 'total' && e.target.value.trim() !== '' ? 'total' : 'misc';
+    if (form.dataset.svcMode === 'misc' && w === 'misc') form.elements.total.value = '';
+  }, true);
+  autosum(form);
+}
+
+// ---------- Bill & invoice attachments ----------
+const MAX_FILES = 6, MAX_FILE = 10 * 1024 * 1024;
+const thumbCache = new Map();
+function attachBlock(ro) {
+  return `<span class="mc-label">Bill &amp; invoice</span>
+    <div class="att" data-att ${ro ? 'data-ro' : ''}><div class="att-list" data-att-list></div>
+    ${ro ? '' : `<label class="att-add"><input type="file" accept="image/*,application/pdf" multiple hidden data-att-input>${ic('clip')}<span><b>Attach photo or PDF</b><small>Bills, invoices, job cards · up to ${MAX_FILES}</small></span></label>`}</div>`;
+}
+async function shrinkImage(file) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.78));
+    return b && b.size < file.size ? b : file;
+  } catch (_) { return file; }
+}
+function wireAttach(layer, log) {
+  const box = $('[data-att]', layer); if (!box) return;
+  const ro = box.hasAttribute('data-ro');
+  const holder = box.closest('form') || box;
+  const st = holder._att = { keep: [...((log && log.files) || [])], add: [], removed: [] };
+  const list = $('[data-att-list]', box);
+  const vid = log && log.vehicleId;
+  const all = () => [...st.keep.map(m => ({ m })), ...st.add];
+  const draw = () => {
+    list.innerHTML = all().map(({ m }) => `<div class="att-item">
+        <button type="button" class="att-open" data-att-open="${esc(m.id)}" aria-label="Open ${esc(m.name)}">${m.type === 'application/pdf'
+          ? `<span class="att-pdf">${ic('file')}<small>PDF</small></span>` : `<img alt="" data-thumb="${esc(m.id)}">`}</button>
+        <span class="att-name">${esc(m.name)}</span>
+        ${ro ? '' : `<button type="button" class="att-x" data-att-x="${esc(m.id)}" aria-label="Remove ${esc(m.name)}">${ic('x')}</button>`}</div>`).join('');
+    all().forEach(({ m, blob }) => {
+      if (m.type === 'application/pdf') return;
+      const img = list.querySelector(`[data-thumb="${CSS.escape(m.id)}"]`); if (!img) return;
+      if (thumbCache.has(m.id)) { img.src = thumbCache.get(m.id); return; }
+      (blob ? Promise.resolve(blob) : getFileBlob(m, vid)).then(b => { const u = URL.createObjectURL(b); thumbCache.set(m.id, u); img.src = u; })
+        .catch(() => img.closest('.att-item').classList.add('missing'));
+    });
+    const add = $('.att-add', box); if (add) add.hidden = all().length >= MAX_FILES;
+    if (ro && !all().length) box.previousElementSibling && (box.previousElementSibling.hidden = true, box.hidden = true);
+  };
+  const input = $('[data-att-input]', box);
+  if (input) input.addEventListener('change', async () => {
+    const files = [...input.files]; input.value = '';
+    for (const file of files) {
+      if (all().length >= MAX_FILES) { toast(`Up to ${MAX_FILES} files per entry.`); break; }
+      const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      if (!pdf && !/^image\//.test(file.type)) { toast('Attach a photo or a PDF.'); continue; }
+      const blob = pdf ? file : await shrinkImage(file);
+      if (blob.size > MAX_FILE) { toast(`${file.name} is over 10 MB.`); continue; }
+      const type = pdf ? 'application/pdf' : (blob.type || file.type || 'image/jpeg');
+      const name = pdf ? file.name : (file.name || 'photo').replace(/\.[^.]+$/, '') + (type === 'image/jpeg' ? '.jpg' : '');
+      st.add.push({ m: { id: uid('f_'), name, type, size: blob.size, chunks: chunksFor(blob.size), at: Date.now() }, blob });
+    }
+    const e = stack[stack.length - 1]; if (e) e.dirty = true;
+    draw();
+  });
+  box.addEventListener('click', e => {
+    const x = e.target.closest('[data-att-x]');
+    if (x) {
+      const id = x.dataset.attX;
+      const k = st.keep.find(m => m.id === id); if (k) st.removed.push(k);
+      st.keep = st.keep.filter(m => m.id !== id); st.add = st.add.filter(a => a.m.id !== id);
+      const t = stack[stack.length - 1]; if (t) t.dirty = true;
+      draw(); return;
+    }
+    const o = e.target.closest('[data-att-open]'); if (!o) return;
+    const it = all().find(a => a.m.id === o.dataset.attOpen); if (!it) return;
+    openFileView(it.m, it.blob, vid);
+  });
+  draw();
+}
+// Full-screen viewer with its own history step, so Back closes it and not the form underneath
+let fileView = null;
+async function openFileView(m, blob, vid) {
+  closeFileView(true);
+  const el = document.createElement('div');
+  el.className = 'att-view'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', m.name);
+  el.innerHTML = `<div class="att-view-bar"><button class="att-view-close" data-fv="close" aria-label="Close">${ic('x')}</button><span class="att-view-name">${esc(m.name)}</span>
+    <button class="mc-btn mc-btn-text" data-fv="share">${ic('send')}Share</button><a class="mc-btn mc-btn-text" data-fv="open" target="_blank" rel="noopener">${ic('download')}Open</a></div>
+    <div class="att-view-body"><div class="mc-hint">Loading…</div></div>`;
+  document.body.appendChild(el);
+  fileView = el; history.pushState({ mcDepth: stack.length, fileView: 1 }, '');
+  let b = blob;
+  try { b = b || await getFileBlob(m, vid); }
+  catch (_) { $('.att-view-body', el).innerHTML = `<div class="mc-hint">This file hasn’t reached the cloud yet. Open it on the phone that added it, with internet on.</div>`; return; }
+  if (fileView !== el) return;
+  const url = URL.createObjectURL(b); el._url = url;
+  $('[data-fv="open"]', el).href = url; $('[data-fv="open"]', el).download = m.name;
+  $('.att-view-body', el).innerHTML = m.type === 'application/pdf'
+    ? `<div class="att-view-pdf">${ic('file')}<b>${esc(m.name)}</b><span class="mc-hint">${fmtNum(b.size / 1048576, 1)} MB PDF</span><a class="mc-btn mc-btn-primary" href="${url}" target="_blank" rel="noopener" download="${esc(m.name)}">Open PDF</a></div>`
+    : `<img src="${url}" alt="${esc(m.name)}">`;
+  el.addEventListener('click', async e => {
+    const a = e.target.closest('[data-fv]'); if (!a) return;
+    if (a.dataset.fv === 'close') { history.back(); return; }
+    if (a.dataset.fv === 'share') {
+      const file = new File([b], m.name, { type: m.type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: m.name }); } catch (_) {} }
+      else { const t = document.createElement('a'); t.href = url; t.download = m.name; document.body.appendChild(t); t.click(); t.remove(); }
+    }
+  });
+}
+function closeFileView(silent) {
+  if (!fileView) return false;
+  const el = fileView; fileView = null;
+  if (el._url) setTimeout(() => URL.revokeObjectURL(el._url), 60000);
+  el.remove();
+  return true;
+}
+
 function setError(form, name, msg) {
   const el = form.elements[name]; if (!el) return;
   const wrap = el.closest('.mc-field'); if (!wrap) return;
@@ -1399,13 +1631,14 @@ const SHEETS = {
       title: 'Service & parts',
       body: `<form id="fService" data-form="service" data-autosum="service" novalidate>
         ${field('What was done', `<input class="mc-input" name="title" list="svcTitles" placeholder="General service" autocapitalize="sentences" value="${esc(pre.title || '')}" ${pre.title ? '' : 'autofocus'}><datalist id="svcTitles">${SERVICE_TITLES.map(t => `<option value="${esc(t)}">`).join('')}</datalist>`)}
-        <div class="field-row">${field('Parts', moneyInput('parts', pre.parts ?? ''))}${field('Labour', moneyInput('labour', pre.labour ?? ''))}</div>
-        <div class="summary-pill"><span>Total</span><span data-sum class="num">${moneyPlain(0)}</span></div>
+        ${serviceFields(pre)}
         <div class="field-row">${field('Odometer', kmInput('odo', v.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}</div>
         ${(v.components || []).length ? `<span class="mc-label">Also mark as done</span><div class="check-list">${v.components.map(c => `<label class="check-row"><input type="checkbox" name="comp" value="${esc(c.id)}"> ${esc(c.name)}</label>`).join('')}</div>` : ''}
         ${field('Notes', inputHTML('notes', { placeholder: 'Workshop, part numbers… (optional)' }))}
+        ${attachBlock()}
       </form>`,
-      actions: saveBar('fService')
+      actions: saveBar('fService'),
+      onOpen(layer) { serviceModeWatch(layer); wireAttach(layer, null); }
     };
   },
   bill(pre) {
@@ -1416,24 +1649,16 @@ const SHEETS = {
     return {
       title: 'Bill or receipt',
       body: `<form id="fBill" data-form="bill" novalidate>
-        <label class="photo-pick" id="photoPick"><input type="file" accept="image/*" capture="environment" hidden data-photo>
-          <span class="mc-row-lead neutral">${ic('camera')}</span><span class="mc-row-main"><span class="mc-row-title" style="font-size:16px">Photo (optional)</span><span class="mc-row-sub" style="white-space:normal">For reference while you type. It isn’t saved.</span></span></label>
         <span class="mc-label">Type</span>
         <div class="mc-seg" role="group" aria-label="Type" style="margin-bottom:16px">${['fuel', 'service', 'trip', 'other'].map(t => `<button type="button" data-act="segPick" data-name="type" data-val="${t}" aria-pressed="${t === pt}">${TYPE_LABEL[t]}</button>`).join('')}</div>
         <input type="hidden" name="type" value="${pt}">
         ${field('Description', inputHTML('title', { value: pre.title || '', placeholder: 'Parking, toll, helmet…', extra: 'autocapitalize="sentences"' }))}
         ${field('Amount', moneyInput('amount', pre.amount ?? ''))}
         <div class="field-row">${field('Odometer', kmInput('odo', v.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}</div>
+        ${attachBlock()}
       </form>`,
       actions: saveBar('fBill'),
-      onOpen(layer) {
-        $('[data-photo]', layer).addEventListener('change', e => {
-          const file = e.target.files[0]; if (!file) return;
-          const r = new FileReader();
-          r.onload = ev => { const pick = $('#photoPick', layer); const lead = $('.mc-row-lead', pick); lead.outerHTML = `<img src="${ev.target.result}" alt="Bill photo">`; };
-          r.readAsDataURL(file);
-        });
-      }
+      onOpen(layer) { wireAttach(layer, null); }
     };
   },
   trip() {
@@ -1488,25 +1713,58 @@ const SHEETS = {
             <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Date</span></span><span class="mc-row-trail">${fmtDate(l.date)}</span></div></li>
             ${l.odometer ? `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Odometer</span></span><span class="mc-row-trail">${fmtInt(l.odometer)} km</span></div></li>` : ''}
             ${l.litres ? `<li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Litres</span></span><span class="mc-row-trail">${fmtNum(l.litres, 2)} L</span></div></li>` : ''}
+            ${l.type === 'service' ? costLines(l) : ''}
             <li><div class="mc-row"><span class="mc-row-main"><span class="mc-row-sub">Added by</span></span><span class="mc-row-trail">${esc(l.byName || 'Someone')}</span></div></li>
           </ul>
+          ${(l.files || []).length ? `<div style="margin-top:16px">${attachBlock(true)}</div>` : ''}
           <p class="mc-hint" style="margin:12px 0">${canLog(vehicles.find(x => x.id === l.vehicleId)) ? `Only ${esc(l.byName || 'the person who added it')} or the vehicle’s owner can change this entry.` : 'You have view-only access to this vehicle.'}</p>
-          ${canLog(vehicles.find(x => x.id === l.vehicleId)) ? `<button class="mc-btn mc-btn-block" data-act="repeatLog" data-id="${esc(l.id)}">${ic('refresh')}Log this again today</button>` : ''}`
+          ${canLog(vehicles.find(x => x.id === l.vehicleId)) ? `<button class="mc-btn mc-btn-block" data-act="repeatLog" data-id="${esc(l.id)}">${ic('refresh')}Log this again today</button>` : ''}`,
+        onOpen(layer) { wireAttach(layer, l); }
       };
     }
     return {
       title: `Edit ${TYPE_LABEL[l.type] ? TYPE_LABEL[l.type].toLowerCase() : 'entry'}`,
-      body: `<form id="fEditLog" data-form="editLog" data-id="${esc(l.id)}" novalidate>
+      body: `<form id="fEditLog" data-form="editLog" data-id="${esc(l.id)}" ${l.type === 'service' ? 'data-autosum="service"' : ''} novalidate>
         ${field('Description', inputHTML('title', { value: l.title || '', extra: 'autocapitalize="sentences"' }))}
-        ${field('Amount', moneyInput('amount', l.amount ?? ''))}
+        ${l.type === 'service' ? serviceFields(svcPre(l)) : field('Amount', moneyInput('amount', l.amount ?? ''))}
         <div class="field-row">${field('Odometer', kmInput('odo', l.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: l.date || todayISO() }))}</div>
         ${l.type === 'fuel' ? `${field('Litres', `<span class="mc-input-affix suffix"><span>L</span>${inputHTML('litres', { mode: 'decimal', value: l.litres || '' })}</span>`)}
           <label class="check-row"><input type="checkbox" name="full" ${l.isFull !== false ? 'checked' : ''}> Full tank</label>` : ''}
-        ${l.type === 'service' && (l.partsCost || l.laborCost) ? `<p class="mc-hint">Parts ${moneyPlain(l.partsCost || 0)} · Labour ${moneyPlain(l.laborCost || 0)}</p>` : ''}
         ${l.notes ? `<p class="mc-hint" style="margin-top:8px">Notes: ${esc(l.notes)}</p>` : ''}
+        ${attachBlock()}
       </form>
       <button class="mc-btn mc-btn-text" style="padding:0;margin-top:8px" data-act="repeatLog" data-id="${esc(l.id)}">${ic('refresh')}Log this again today</button>`,
-      actions: `<button class="mc-btn mc-btn-text danger" type="button" data-act="deleteLog" data-id="${esc(l.id)}" style="flex:0 0 auto">${ic('trash')}Delete</button><button class="mc-btn mc-btn-primary" type="submit" form="fEditLog">Save</button>`
+      actions: `<button class="mc-btn mc-btn-text danger" type="button" data-act="deleteLog" data-id="${esc(l.id)}" style="flex:0 0 auto">${ic('trash')}Delete</button><button class="mc-btn mc-btn-primary" type="submit" form="fEditLog">Save</button>`,
+      onOpen(layer) { serviceModeWatch(layer); wireAttach(layer, l); }
+    };
+  },
+  calcPrefs() {
+    const v = activeVehicle();
+    const canSet = v && (!v._role || v._role === 'owner' || v._perm === 'manager');
+    const st = v ? vehicleStats(v) : null;
+    const seg = (name, cur, opts) => `<div class="mc-seg" role="group" style="margin-bottom:8px">${opts.map(([k, t]) => `<button type="button" data-act="segPick" data-name="${name}" data-val="${k}" aria-pressed="${k === cur}">${t}</button>`).join('')}</div><input type="hidden" name="${name}" value="${cur}">`;
+    return {
+      title: 'Calculations',
+      body: `<form id="fCalc" data-form="calcPrefs" novalidate>
+        <div class="mc-card calc-explain">
+          <div class="card-title">How mileage is worked out</div>
+          <p class="card-sub">Kilometres between two <b>full-tank</b> fill-ups ÷ litres put in (partial fills in between are added to the next full one). Only fuel entries count. Services, bills and their invoices never change mileage.</p>
+          <div class="card-title" style="margin-top:12px">Cost per km</div>
+          <p class="card-sub">The costs you choose below ÷ the distance you choose below. Adding a service or bill raises it, because it adds to the cost.</p>
+        </div>
+        <span class="mc-label">Cost per km counts</span>
+        ${seg('cpk', calc.cpk, [['fuel', 'Fuel only'], ['fuelsvc', 'Fuel + service'], ['all', 'All costs']])}
+        <p class="mc-hint" style="margin-bottom:16px">All costs includes trips, insurance, parts and other bills.</p>
+        <span class="mc-label">Divide by</span>
+        ${seg('dist', calc.dist, [['logged', 'Km since first entry'], ['odometer', 'Whole odometer']])}
+        <p class="mc-hint" style="margin-bottom:16px">Km since first entry is fairer if you bought the vehicle used or started logging late.${st ? ` For ${esc(v.makeModel)} that’s ${fmtInt(st.cpkKm)} km right now.` : ''}</p>
+        ${v ? `<span class="mc-label">Mileage for ${esc(v.makeModel)}</span>
+        ${canSet ? `${seg('mmode', v.mileageMode === 'manual' ? 'manual' : 'auto', [['auto', 'Measured'], ['manual', 'Set manually']])}
+        ${field('Manual mileage', `<span class="mc-input-affix suffix"><span>km/L</span>${inputHTML('mman', { mode: 'decimal', value: v.mileageManual || '', placeholder: st.measured ? fmtNum(st.measured) : String(v.claimedMileage || '') })}</span>`,
+          `Used for the mileage tile and range when “Set manually” is on. Measured right now: ${st.measured ? fmtNum(st.measured) + ' km/L' : 'not enough full-tank fill-ups yet'}.`)}`
+        : `<p class="mc-hint">Only ${esc(v._ownerName || 'the owner')} can set this vehicle’s mileage manually.</p>`}` : ''}
+      </form>`,
+      actions: saveBar('fCalc')
     };
   },
   vehicleAdd(cat) {
@@ -1779,6 +2037,19 @@ function addLog(entry) {
   ui.flashId = log.id;
   return log;
 }
+// Save the attachments picked in a form onto its entry: metadata on the entry, the file itself in this
+// device's file store, then queued for the cloud.
+function commitFiles(form, log) {
+  const st = form._att; if (!st || !log) return;
+  const removed = st.removed || [];
+  log.files = [...st.keep, ...st.add.map(a => a.m)];
+  if (!log.files.length) delete log.files;
+  if (removed.length) { removed.forEach(m => fileDelLocal(m.id)); deleteFilesCloud(log.vehicleId, removed); }
+  if (!st.add.length) return;
+  Promise.all(st.add.map(a => filePutLocal(a.m.id, { blob: a.blob, name: a.m.name, type: a.m.type })))
+    .then(() => { st.add.forEach(a => { if (!pendingFiles.some(p => p.fid === a.m.id)) pendingFiles.push({ fid: a.m.id, lid: log.id }); }); saveLocal(); flushFiles(); })
+    .catch(() => toast('Couldn’t store the attachment on this device. Storage may be full.'));
+}
 function finishSave(msg) {
   persist();
   closeTopSheet(true);
@@ -1817,10 +2088,11 @@ const FORMS = {
   },
   service(form) {
     const f = form.elements; clearErrors(form);
-    const parts = num(f.parts.value), labour = num(f.labour.value), odo = parseInt(f.odo.value, 10);
-    if (!(parts + labour > 0)) { setError(form, 'parts', 'Enter the parts or labour cost.'); return; }
+    const c = serviceCosts(form), odo = parseInt(f.odo.value, 10);
+    if (!(c.total > 0)) { setError(form, 'parts', 'Enter the parts, labour or invoice total.'); return; }
     const v = activeVehicle(); const date = f.date.value || todayISO();
-    addLog({ type: 'service', title: f.title.value.trim() || 'General service', date, odometer: odo || v.odometer, amount: parts + labour, partsCost: parts, laborCost: labour, notes: f.notes.value.trim() });
+    const log = addLog({ type: 'service', title: f.title.value.trim() || 'General service', date, odometer: odo || v.odometer, amount: c.total, partsCost: c.parts, laborCost: c.labour, miscCost: c.misc, notes: f.notes.value.trim() });
+    commitFiles(form, log);
     $$('input[name="comp"]:checked', form).forEach(cb => { const c = v.components.find(x => x.id === cb.value); if (c) { c.lastKm = odo || v.odometer; c.lastDate = date; } });
     finishSave('Service saved');
   },
@@ -1829,7 +2101,8 @@ const FORMS = {
     const amount = num(f.amount.value); const type = f.type.value;
     if (!(amount > 0)) { setError(form, 'amount', 'Enter the amount.'); return; }
     const odo = parseInt(f.odo.value, 10) || activeVehicle().odometer;
-    addLog({ type, title: f.title.value.trim() || `${TYPE_LABEL[type]} expense`, date: f.date.value || todayISO(), odometer: odo, amount, litres: type === 'fuel' ? +(amount / getFuelRate()).toFixed(2) : 0, isFull: true });
+    const log = addLog({ type, title: f.title.value.trim() || `${TYPE_LABEL[type]} expense`, date: f.date.value || todayISO(), odometer: odo, amount, litres: type === 'fuel' ? +(amount / getFuelRate()).toFixed(2) : 0, isFull: true });
+    commitFiles(form, log);
     finishSave('Bill saved');
   },
   trip(form) {
@@ -1856,14 +2129,34 @@ const FORMS = {
   editLog(form) {
     const l = logs.find(x => x.id === form.dataset.id); if (!l) return;
     const f = form.elements; clearErrors(form);
-    const amount = num(f.amount.value, -1);
-    if (amount < 0) { setError(form, 'amount', 'Enter an amount.'); return; }
-    l.title = f.title.value.trim() || l.title; l.amount = amount; l.date = f.date.value || l.date;
+    if (l.type === 'service') {
+      const c = serviceCosts(form);
+      if (!(c.total > 0)) { setError(form, 'parts', 'Enter the parts, labour or invoice total.'); return; }
+      Object.assign(l, { amount: c.total, partsCost: c.parts, laborCost: c.labour, miscCost: c.misc });
+    } else {
+      const amount = num(f.amount.value, -1);
+      if (amount < 0) { setError(form, 'amount', 'Enter an amount.'); return; }
+      l.amount = amount;
+    }
+    l.title = f.title.value.trim() || l.title; l.date = f.date.value || l.date;
     l.odometer = parseInt(f.odo.value, 10) || l.odometer;
     if (l.type === 'fuel') { l.litres = num(f.litres.value) || l.litres; l.isFull = f.full.checked; }
     const v = vehicles.find(x => x.id === l.vehicleId);
     if (v && l.odometer > (v.odometer || 0)) v.odometer = l.odometer;
+    commitFiles(form, l);
     finishSave('Entry updated');
+  },
+  calcPrefs(form) {
+    const f = form.elements; clearErrors(form);
+    calc.cpk = f.cpk.value; calc.dist = f.dist.value;
+    const v = activeVehicle();
+    if (v && f.mmode) {
+      const man = num(f.mman.value);
+      if (f.mmode.value === 'manual' && !(man > 0)) { setError(form, 'mman', 'Enter the mileage in km/L.'); return; }
+      v.mileageMode = f.mmode.value === 'manual' ? 'manual' : 'auto';
+      v.mileageManual = man > 0 ? man : 0;
+    }
+    finishSave('Calculations updated');
   },
   vehicle(form) {
     const f = form.elements; clearErrors(form);
@@ -1951,7 +2244,7 @@ function repeatLog(id) {
   const top = stack[stack.length - 1];
   const replace = !!(top && top.type === 'sheet');
   if (l.type === 'fuel') openSheet('fuel', { amount: l.amount }, { replace });
-  else if (l.type === 'service') openSheet('service', { title: l.title, parts: l.partsCost ?? l.amount, labour: l.laborCost ?? '' }, { replace });
+  else if (l.type === 'service') openSheet('service', { title: l.title, parts: l.partsCost ?? l.amount, labour: l.laborCost ?? '', misc: l.miscCost || '' }, { replace });
   else openSheet('bill', { type: l.type === 'trip' ? 'trip' : 'other', title: l.title, amount: l.amount }, { replace });
 }
 function undoAdd(id) {
@@ -2589,6 +2882,7 @@ const vehRef = vid => fs().doc(cloud.db, ...P(), 'vehicles', vid);
 const vehCol = () => fs().collection(cloud.db, ...P(), 'vehicles');
 const logCol = vid => fs().collection(cloud.db, ...P(), 'vehicles', vid, 'logs');
 const logRef = (vid, lid) => fs().doc(cloud.db, ...P(), 'vehicles', vid, 'logs', lid);
+const fileRef = (vid, fid, n) => fs().doc(cloud.db, ...P(), 'vehicles', vid, 'files', `${fid}_${n}`);
 const memCol = () => fs().collection(cloud.db, ...P(), 'memberships');
 const memRef = (uidv, vid) => fs().doc(cloud.db, ...P(), 'memberships', `${uidv}_${vid}`);
 const inviteRef = code => fs().doc(cloud.db, ...P(), 'invites', code);
@@ -2637,11 +2931,13 @@ function onPrivate(snap) {
     migrateIfNeeded(d);
     startCollections();
     handlePendingJoin();
+    setTimeout(flushFiles, 2000);
     return;
   }
   if (d && Array.isArray(d.profiles) && !snap.metadata.hasPendingWrites) {
     profiles = d.profiles;
     if (Array.isArray(d.vehicleOrder)) vehicleOrder = d.vehicleOrder;
+    if (d.calc && typeof d.calc === 'object') calc = { ...calc, ...d.calc };
     normalize(); saveLocal(); softRender();
   }
 }
@@ -2654,6 +2950,7 @@ function migrateIfNeeded(d) {
   const cloudL = (d && d.schema !== SCHEMA && Array.isArray(d.logs)) ? d.logs : [];
   if (d && Array.isArray(d.profiles)) profiles = mergeById(profiles, d.profiles);
   if (d && Array.isArray(d.vehicleOrder) && d.vehicleOrder.length) vehicleOrder = d.vehicleOrder;
+  if (d && d.calc && typeof d.calc === 'object') calc = { ...calc, ...d.calc };
   if (d && d.schema !== SCHEMA) {
     if (d.activeProfileId) activeProfileId = d.activeProfileId;
     if (d.activeVehicleId) activeVehicleId = d.activeVehicleId;
@@ -2909,7 +3206,7 @@ function pushToCloud() {
     if (vehicles.some(v => v.id === vid)) return;
     delete synced.v[vid];
     const gone = new Set([...(synced.byV[vid] || []), ...Object.keys(synced.l).filter(lid => synced.l[lid].startsWith(`{"__v":"${vid}"`))]);
-    gone.forEach(lid => { ops.push(['delete', logRef(vid, lid)]); if ((synced.l[lid] || '').startsWith(`{"__v":"${vid}"`)) delete synced.l[lid]; });
+    gone.forEach(lid => { ops.push(['delete', logRef(vid, lid)]); try { const o = JSON.parse(synced.l[lid] || '{}'); if (o.files) deleteFilesCloud(vid, o.files); } catch (_) {} if ((synced.l[lid] || '').startsWith(`{"__v":"${vid}"`)) delete synced.l[lid]; });
     delete synced.byV[vid];
     ops.push(['delete', vehRef(vid)]);
   });
@@ -2928,11 +3225,11 @@ function pushToCloud() {
   });
   Object.keys(synced.l).forEach(lid => {
     if (live.has(lid)) return;
-    const vid = JSON.parse(synced.l[lid]).__v;
-    if (vehicles.some(v => v.id === vid && !v._ended) && synced.loaded[vid]) ops.push(['delete', logRef(vid, lid)]);
+    const old = JSON.parse(synced.l[lid]); const vid = old.__v;
+    if (vehicles.some(v => v.id === vid && !v._ended) && synced.loaded[vid]) { ops.push(['delete', logRef(vid, lid)]); laterDeleteFiles(vid, lid, old.files); }
     delete synced.l[lid];
   });
-  ops.push(['set', privRef(me), { schema: SCHEMA, profiles, activeProfileId, activeVehicleId, vehicleOrder, updatedAt: Date.now() }, true]);
+  ops.push(['set', privRef(me), { schema: SCHEMA, profiles, activeProfileId, activeVehicleId, vehicleOrder, calc, updatedAt: Date.now() }, true]);
   // merge-sets need the 4th flag
   for (let i = 0; i < ops.length; i += 100) {
     const b = fs().writeBatch(cloud.db);
@@ -2942,6 +3239,66 @@ function pushToCloud() {
       toast(err && err.code === 'permission-denied' ? 'You don’t have permission for that change on a shared vehicle.' : 'Couldn’t sync that change. It’s saved on this phone.');
     });
   }
+  if (pendingFiles.length) setTimeout(flushFiles, 0);
+}
+
+// ---------- Bill & invoice files in the cloud ----------
+// Each file is split into vehicles/{vid}/files/{fileId}_{n} documents, readable by the same people as the entries.
+const blobToB64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+function b64ToBlob(b64, type) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type }); }
+let flushing = false, warnedFiles = false;
+async function flushFiles() {
+  if (!cloud.user || !cloud.initialDone || flushing || !pendingFiles.length) return;
+  flushing = true;
+  try {
+    for (const p of [...pendingFiles]) {
+      const drop = () => { pendingFiles = pendingFiles.filter(x => x.fid !== p.fid); };
+      const l = logs.find(x => x.id === p.lid); const m = l && (l.files || []).find(f => f.id === p.fid);
+      if (!m) { drop(); continue; }
+      const v = vehicles.find(x => x.id === l.vehicleId);
+      if (!v || v._ended || v._perm === 'viewer') { drop(); continue; }
+      if (!v._role || !synced.loaded[v.id] || !synced.l[l.id]) continue;      // the entry isn't in the cloud yet
+      const rec = await fileGetLocal(m.id); if (!rec || !rec.blob) { drop(); continue; }
+      const b64 = await blobToB64(rec.blob);
+      const total = Math.max(1, Math.ceil(b64.length / FILE_CHUNK));
+      for (let n = 0; n < total; n++) {
+        const b = fs().writeBatch(cloud.db);
+        b.set(fileRef(v.id, m.id, n), { fid: m.id, logId: l.id, n, total, type: m.type, name: m.name, byUid: meUid(), createdAt: Date.now(), data: b64.slice(n * FILE_CHUNK, (n + 1) * FILE_CHUNK) });
+        b.commit().catch(err => {
+          console.warn('File upload failed', err);
+          if (!warnedFiles && err && err.code === 'permission-denied') { warnedFiles = true; toast('Attachments are saved on this phone. Update the Firestore rules to sync them.'); }
+        });
+      }
+      drop();
+    }
+  } finally { flushing = false; saveLocal(); }
+}
+async function getFileBlob(m, vid) {
+  const rec = await fileGetLocal(m.id); if (rec && rec.blob) return rec.blob;
+  if (!cloud.user || !vid) throw new Error('missing');
+  const first = await fs().getDoc(fileRef(vid, m.id, 0));
+  if (!first.exists()) throw new Error('missing');
+  const total = first.data().total || m.chunks || 1, parts = [first.data().data];
+  for (let n = 1; n < total; n++) { const s = await fs().getDoc(fileRef(vid, m.id, n)); if (!s.exists()) throw new Error('missing'); parts.push(s.data().data); }
+  const blob = b64ToBlob(parts.join(''), m.type);
+  filePutLocal(m.id, { blob, name: m.name, type: m.type }).catch(() => {});
+  return blob;
+}
+function deleteFilesCloud(vid, metas) {
+  (metas || []).forEach(m => {
+    const queued = pendingFiles.some(p => p.fid === m.id);
+    pendingFiles = pendingFiles.filter(p => p.fid !== m.id);
+    fileDelLocal(m.id);
+    if (queued || !cloud.user || !vid) return;                    // never reached the cloud
+    const b = fs().writeBatch(cloud.db);
+    for (let n = 0; n < (m.chunks || 1); n++) b.delete(fileRef(vid, m.id, n));
+    b.commit().catch(() => {});
+  });
+}
+// An entry deleted with Undo still on screen keeps its files for a while
+function laterDeleteFiles(vid, lid, metas) {
+  if (!metas || !metas.length) return;
+  setTimeout(() => { if (!logs.some(l => l.id === lid)) deleteFilesCloud(vid, metas); }, 12000);
 }
 
 // ============================================================

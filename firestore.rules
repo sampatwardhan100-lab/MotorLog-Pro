@@ -41,7 +41,8 @@ service cloud.firestore {
       allow update: if (isOwner() && request.resource.data.ownerUid == me()) || memberEdit() || joining() || leaving();
       allow delete: if isOwner();
 
-      match /logs/{lid} {
+      // Entries, and the bill & invoice files attached to them (same people, same permissions)
+      match /{sub}/{lid} {
         function path() { return /databases/$(database)/documents/artifacts/$(appId)/vehicles/$(vid); }
         // getAfter: the vehicle may be created or deleted in the same batch as its entries
         function v() { return existsAfter(path()) ? getAfter(path()).data : get(path()).data; }
@@ -53,12 +54,13 @@ service cloud.firestore {
         }
         function can(r) { return member() && v().members[request.auth.uid].role in r; }
         function mine() { return resource.data.byUid == request.auth.uid; }
-        allow read: if owner() || member();
-        allow create: if owner() || can(['manager'])
-          || (can(['editor']) && request.resource.data.byUid == request.auth.uid);
-        allow update: if owner() || can(['manager'])
-          || (can(['editor']) && mine() && request.resource.data.byUid == request.auth.uid);
-        allow delete: if owner() || can(['manager']) || (can(['editor']) && mine());
+        function ok() { return sub in ['logs', 'files']; }
+        allow read: if ok() && (owner() || member());
+        allow create: if ok() && (owner() || can(['manager'])
+          || (can(['editor']) && request.resource.data.byUid == request.auth.uid));
+        allow update: if ok() && (owner() || can(['manager'])
+          || (can(['editor']) && mine() && request.resource.data.byUid == request.auth.uid));
+        allow delete: if ok() && (owner() || can(['manager']) || (can(['editor']) && mine()));
       }
     }
 

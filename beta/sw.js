@@ -1,5 +1,5 @@
 // MotorLog Pro beta service worker (scope: /beta/)
-const VERSION = 'motorlog-beta-5.1b4';
+const VERSION = 'motorlog-beta-5.2b1';
 const SHELL = ['./', './index.html', './manifest.json', '../icons/icon.svg', '../icons/icon-192.png', '../icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
