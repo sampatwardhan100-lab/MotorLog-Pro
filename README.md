@@ -1,6 +1,13 @@
 # MotorLog-Pro
 MotorLog Pro v4.9 is a lightweight, offline-first vehicle telemetry and expense tracker designed for 2-wheelers and 4-wheelers. Architected by Sameer Sanjay Patwardhan, it combines natural language and voice logging, dual-trigger maintenance tracking (distance and time), real-world fuel economy calibration against OEM benchmarks, and emergency roadside (ICE) access into a single, responsive app with cloud sync and full offline data portability.
 
+## What's new in v5.1.2
+
+- **No more duplicate vehicles.** A device with an old local copy no longer re-uploads it as new vehicles. If duplicates already exist, a card on Home and Garage offers **Merge duplicates**; no entries are lost.
+- **Drag to reorder** vehicles on Home and in Garage: long-press and drag on touch, or click and drag with a mouse. The order syncs across devices.
+- **Vehicle menu**: long-press and release, right-click, or two-finger tap a vehicle for Show on Home, Open, Move left/right, Edit, Refresh, Add vehicle and Delete.
+- Deleting from the menu keeps you on the screen you were on.
+
 ## What's new in v5.1.1
 - Press and hold a vehicle at the top of Home (or right-click on a Mac) to move it left or right, edit it or open its page; the order syncs across devices
 - Fixed: menus opened by press-and-hold no longer close when you lift your finger

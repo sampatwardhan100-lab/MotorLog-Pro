@@ -218,7 +218,12 @@ li.mc-new::after { content:""; position:absolute; inset:0; background:var(--acce
 /* Vehicle menu */
 .chip { transition:transform var(--dur-fast) var(--ease); -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .chip.pressing { transform:scale(.94); }
-.chip.mc-moved { animation:mc-chip-move .45s var(--ease); }
+.chip.mc-moved, li > .mc-row.mc-moved { animation:mc-chip-move .45s var(--ease); }
+.reordering [data-vmenu] { transition:transform .18s var(--ease); }
+[data-vmenu].lifted { position:relative; z-index:5; transition:none !important; box-shadow:var(--shadow-fab); background:var(--surface) !important; border-radius:var(--radius-md); cursor:grabbing; }
+.chip.lifted { border-color:var(--accent); }
+.mc-list.reordering { overflow:visible; }
+[data-vmenu] { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 @keyframes mc-chip-move { 0% { transform:scale(.9); } 60% { transform:scale(1.06); } 100% { transform:none; } }
 
 /* Sharing */
@@ -384,7 +389,7 @@ body.offline .mc-banner.offline-only { display:flex; }
 // MotorLog Pro 5.1 — Mobile Core, with vehicle sharing
 // Same local storage as v4.x/v5.0; the cloud uses one record per vehicle so it can be shared.
 // ============================================================
-const APP_VERSION = '5.1.1';
+const APP_VERSION = '5.1.2';
 const NS = 'motolog_v3_';       // same storage as v4.x/v5.0, so existing data loads as-is
 const LIVE = 'motolog_v3_';     // live app storage (read-only here)
 const RM = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -569,7 +574,7 @@ function saveLocal() {
     localStorage.setItem(key('vorder'), JSON.stringify(vehicleOrder));
   } catch (e) { toast('Couldn’t save on this device — storage is full.'); }
 }
-function persist() { saveLocal(); pushToCloud(); }
+function persist() { pushToCloud(); saveLocal(); }   // save after the push, which may assign cloud ids
 
 const activeProfile = () => profiles.find(p => p.id === activeProfileId) || profiles[0];
 // Vehicle order (the user's own arrangement, synced in their private record)
@@ -799,6 +804,7 @@ function screenHome() {
     </div>
     ${vehicleChips()}
     ${banners()}
+    ${dupCard()}
     ${newNote(v)}
     <h3 class="mc-section-label">Overview</h3>
     <div class="stat-grid" data-vswipe>
@@ -859,6 +865,13 @@ function screenHome() {
   `;
 }
 const TYPE_CAT = { bike: 'Motorcycle', scooter: 'Scooter', car: 'Car' };
+function dupCard() {
+  const g = findDuplicates(); if (!g.length) return '';
+  const n = g.reduce((s, x) => s + x.length - 1, 0);
+  return `<div class="pad" style="margin-top:8px"><button class="mc-row mc-card new-note" data-act="sheet" data-sheet="dups">
+    <span class="mc-row-lead">${ic('copy')}</span>
+    <span class="mc-row-main"><span class="mc-row-title">${n} duplicate vehicle${n === 1 ? '' : 's'} found</span><span class="mc-row-sub">Tap to merge them. No entries are lost.</span></span>${ic('chev', 'mc-chev')}</button></div>`;
+}
 function shareLine(v) {
   if (v._role === 'editor') return `Shared by ${esc(v._ownerName)}`;
   const n = Object.keys(v._members || {}).length;
@@ -1036,6 +1049,7 @@ function screenGarage() {
   const pv = garageVehicles();
   return `<h2 class="mc-largetitle">Garage</h2>
     <div class="lt-sub">${pv.length} vehicle${pv.length === 1 ? '' : 's'} · ${esc(activeProfile()?.name || '')}</div>
+    ${dupCard()}
     ${pv.length ? `<ul class="mc-list">${pv.map(v => {
       const items = dueItems(v); const urgent = items.filter(i => i.rank >= 2).length;
       if (v._ended) return `<li><button class="mc-row" data-act="leaveVehicle" data-id="${esc(v.id)}">
@@ -1685,22 +1699,37 @@ const SHEETS = {
       actions: saveBar('fMember', 'Save changes')
     };
   },
+  dups() {
+    const groups = findDuplicates(); if (!groups.length) { toast('No duplicates found.'); return null; }
+    return {
+      title: 'Duplicate vehicles', form: false,
+      body: `<p class="lead">These look like the same vehicle saved more than once. Merging keeps one of each, with every entry from all the copies.</p>
+        <ul class="mc-list" style="margin-bottom:16px">${groups.map(g => `<li><div class="mc-row"><span class="mc-row-lead neutral">${ic(catIcon(g[0].category))}</span>
+          <span class="mc-row-main"><span class="mc-row-title">${esc(g[0].makeModel)}</span><span class="mc-row-sub">${g.length} copies · ${new Set(logs.filter(l => g.some(v => v.id === l.vehicleId)).map(l => l.id)).size} entries in total</span></span></div></li>`).join('')}</ul>`,
+      actions: `<button class="mc-btn" data-act="closeSheet">Not now</button><button class="mc-btn mc-btn-primary" data-act="mergeDups">Merge duplicates</button>`
+    };
+  },
   vehicleMenu(id) {
     const v = vehicles.find(x => x.id === id); if (!v) return null;
     const list = profileVehicles(); const i = list.findIndex(x => x.id === id);
-    const row = (act, icon, title, sub, extra = '', disabled = false) => `<li><button class="mc-row" data-act="${act}" data-id="${esc(v.id)}" ${extra} ${disabled ? 'disabled aria-disabled="true" style="opacity:.4"' : ''}>
-      <span class="mc-row-lead neutral">${ic(icon)}</span><span class="mc-row-main"><span class="mc-row-title">${title}</span>${sub ? `<span class="mc-row-sub">${sub}</span>` : ''}</span></button></li>`;
+    const row = (act, icon, title, sub, extra = '', disabled = false, danger = false) => `<li><button class="mc-row" data-act="${act}" data-id="${esc(v.id)}" ${extra} ${disabled ? 'disabled aria-disabled="true" style="opacity:.4"' : ''} ${danger ? 'style="color:var(--danger)"' : ''}>
+      <span class="mc-row-lead ${danger ? 'danger' : 'neutral'}">${ic(icon)}</span><span class="mc-row-main"><span class="mc-row-title">${title}</span>${sub ? `<span class="mc-row-sub">${sub}</span>` : ''}</span></button></li>`;
     return {
       title: esc(v.makeModel), form: false,
-      body: `<p class="lead">Position ${i + 1} of ${list.length}${v._role === 'editor' ? ` · Shared by ${esc(v._ownerName)}` : ''}</p>
+      body: `<p class="lead">Position ${i + 1} of ${list.length}${v._role === 'editor' ? ` · Shared by ${esc(v._ownerName)}` : ''}. Tip: press, hold and drag to move it.</p>
         <ul class="mc-list">
-          ${row('vMove', 'back', 'Move left', i <= 0 ? 'Already first' : `Swap with ${esc(list[i - 1].makeModel)}`, 'data-dir="-1"', i <= 0)}
-          ${row('vMove', 'chev', 'Move right', i >= list.length - 1 ? 'Already last' : `Swap with ${esc(list[i + 1].makeModel)}`, 'data-dir="1"', i >= list.length - 1)}
+          ${v.id !== activeVehicleId ? row('vMenuPick', 'home', 'Show on Home', '') : ''}
+          ${row('vMenuOpen', 'gauge', 'Open vehicle page', 'Maintenance, papers and sharing')}
+        </ul>
+        <ul class="mc-list" style="margin-top:12px">
+          ${row('vMove', 'back', 'Move left', i <= 0 ? 'Already first' : `Before ${esc(list[i - 1].makeModel)}`, 'data-dir="-1"', i <= 0)}
+          ${row('vMove', 'chev', 'Move right', i >= list.length - 1 ? 'Already last' : `After ${esc(list[i + 1].makeModel)}`, 'data-dir="1"', i >= list.length - 1)}
         </ul>
         <ul class="mc-list" style="margin-top:12px">
           ${canEditVehicle(v) ? row('vMenuEdit', 'edit', 'Edit details', '') : ''}
-          ${row('vMenuOpen', 'gauge', 'Open vehicle page', 'Maintenance, papers and sharing')}
-          ${v.id !== activeVehicleId ? row('vMenuPick', 'check', 'Show on Home', '') : ''}
+          ${row('vMenuRefresh', 'refresh', 'Refresh', cloud.user ? 'Sync the latest from the cloud' : 'Reload the garage')}
+          ${row('vMenuAdd', 'plus', 'Add vehicle', '')}
+          ${isOwnerV(v) ? row('vMenuDelete', 'trash', 'Delete vehicle', 'Asks before deleting', '', false, true) : row('vMenuDelete', 'logout', 'Leave this vehicle', `Stays with ${esc(v._ownerName)}`, '', false, true)}
         </ul>`
     };
   },
@@ -1841,7 +1870,7 @@ const FORMS = {
       tankCapacity: num(f.tank.value), claimedMileage: num(f.mileage.value) || 0, power: f.power.value.trim(), torque: f.torque.value.trim() };
     const id = form.dataset.id;
     if (id) { Object.assign(vehicles.find(v => v.id === id), data); finishSave('Vehicle updated'); return; }
-    const v = { id: uid('v_'), profileId: activeProfileId, year: new Date().getFullYear(), insuranceDate: '', pucDate: '', components: defaultComponents(data.category, data.odometer), ...data };
+    const v = { id: uid('v_'), profileId: activeProfileId, year: new Date().getFullYear(), insuranceDate: '', pucDate: '', components: defaultComponents(data.category, data.odometer), ...data, _new: true };
     vehicles.push(v); activeVehicleId = v.id; ui.animate = true;
     finishSave(`${name} added`);
   },
@@ -1962,7 +1991,7 @@ const ACTIONS = {
   },
   presetCat: el => openSheet('vehicleAdd', el.dataset.cat, { replace: true }),
   addPreset: el => {
-    const v = vehicleFromPreset(el.dataset.key, activeProfileId);
+    const v = { ...vehicleFromPreset(el.dataset.key, activeProfileId), _new: true };
     vehicles.push(v); activeVehicleId = v.id; ui.animate = true;
     finishSave(`${v.makeModel} added. Set its odometer on Home.`);
   },
@@ -1990,7 +2019,8 @@ const ACTIONS = {
       onOk: () => {
         if (cloud.user && v._role === 'owner') deleteOwnedVehicleCloud(v);
         vehicles = vehicles.filter(x => x.id !== v.id); logs = logs.filter(l => l.vehicleId !== v.id);
-        normalize(); persist(); stack.forEach(s => s.force = true); pendingTab = 'garage'; goBack(stack.length);
+        normalize(); persist(); stack.forEach(s => s.force = true); pendingTab = stack.some(s => s.type === 'detail') ? 'garage' : ui.tab; goBack(stack.length);
+        setTimeout(() => render(), 320);
         toast('Vehicle deleted');
       } });
   },
@@ -2025,7 +2055,7 @@ const ACTIONS = {
       const keepV = cloud.user ? vehicles.filter(v => v._role) : [];
       const keepL = logs.filter(l => keepV.some(v => v.id === l.vehicleId));
       profiles = mergeById(cloud.user ? profiles : [], readJSON(LIVE + 'profiles', null) || [newProfile()]);
-      vehicles = keepV.concat(lv); logs = keepL.concat(readJSON(LIVE + 'logs', []) || []);
+      vehicles = keepV.concat(lv.map(x => ({ ...x, _new: true }))); logs = keepL.concat(readJSON(LIVE + 'logs', []) || []);
       activeProfileId = localStorage.getItem(LIVE + 'active_prof') || profiles[0].id;
       activeVehicleId = localStorage.getItem(LIVE + 'active') || null;
       normalize(); ui.animate = true; persist();
@@ -2096,7 +2126,15 @@ const ACTIONS = {
   },
   vMenuEdit: el => openSheet('vehicleForm', el.dataset.id, { replace: true }),
   vMenuOpen: el => { const id = el.dataset.id; stack.forEach(s => s.force = true); goBack(stack.length); setTimeout(() => openVehicle(id), 320); },
+  vMenuDelete: el => { const id = el.dataset.id; closeTopSheet(true); setTimeout(() => ACTIONS.deleteVehicle({ dataset: { id } }), 320); },
+  vMenuRefresh: () => { closeTopSheet(true); setTimeout(() => refreshApp(), 280); },
+  vMenuAdd: () => openSheet('vehicleAdd', 'bike', { replace: true }),
   vMenuPick: el => { activeVehicleId = el.dataset.id; ui.animate = true; saveLocal(); pushToCloud(); closeTopSheet(true); setTimeout(() => render(), 280); },
+  mergeDups: () => {
+    const n = mergeDuplicates();
+    closeTopSheet(true); ui.animate = true;
+    setTimeout(() => { render(); toast(n ? `Merged · ${n} duplicate${n === 1 ? '' : 's'} removed` : 'Nothing to merge', { tick: !!n }); }, 300);
+  },
   seeNew: el => { const v = vehicles.find(x => x.id === el.dataset.id); markSeen(v); switchTab('history'); }
 };
 
@@ -2195,27 +2233,107 @@ function swipeEnd() {
 document.addEventListener('pointerup', swipeEnd);
 document.addEventListener('pointercancel', swipeEnd);
 
-// ---------- Press and hold (or right-click) a vehicle for its menu ----------
-let vh = null;
+// ---------- Rearrange vehicles: press-hold-drag (touch), click-drag (mouse) ----------
+// Release without moving = menu. Right-click or a two-finger tap also opens the menu.
+let dg = null;
+const touches = new Map();
+let twoTap = null;          // { el, t } while a two-finger tap is in progress
+function dragItems(el) {
+  const box = el.closest('.chips, .mc-list');
+  return { box, items: box ? $$('[data-vmenu]', box) : [], axis: el.classList.contains('chip') ? 'x' : 'y' };
+}
+function startLift() {
+  if (!dg || dg.lifted) return;
+  dg.lifted = true; lockUntilRelease(); vibrate(12);
+  const { box, items, axis } = dragItems(dg.el);
+  dg.box = box; dg.items = items; dg.axis = axis; dg.from = items.indexOf(dg.el); dg.to = dg.from;
+  dg.rects = items.map(x => x.getBoundingClientRect());
+  const r = dg.rects[dg.from]; const next = dg.rects[dg.from + 1] || dg.rects[dg.from - 1];
+  dg.step = axis === 'x' ? r.width + (next ? Math.abs((dg.rects[dg.from + 1] ? next.left - r.right : r.left - next.right)) : 8)
+                         : r.height + (next ? Math.abs((dg.rects[dg.from + 1] ? next.top - r.bottom : r.top - next.bottom)) : 0);
+  dg.el.classList.remove('pressing'); dg.el.classList.add('lifted');
+  dg.box.classList.add('reordering');
+  try { dg.el.setPointerCapture(dg.id); } catch (_) {}
+}
+function moveLift(x, y) {
+  const { axis, rects, from, items } = dg;
+  const d = axis === 'x' ? x - dg.x : y - dg.y;
+  dg.el.style.transform = axis === 'x' ? `translateX(${d}px) scale(1.06)` : `translateY(${d}px) scale(1.02)`;
+  const c = (axis === 'x' ? (rects[from].left + rects[from].right) / 2 : (rects[from].top + rects[from].bottom) / 2) + d;
+  let to = 0;
+  rects.forEach((r, i) => { if (i === from) return; const mid = axis === 'x' ? (r.left + r.right) / 2 : (r.top + r.bottom) / 2; if (c > mid) to++; });
+  if (to !== dg.to) { dg.to = to; vibrate(5); }
+  items.forEach((it, i) => {
+    if (i === from) return;
+    let s = 0;
+    if (from < to && i > from && i <= to) s = -dg.step;
+    if (to < from && i >= to && i < from) s = dg.step;
+    it.style.transform = s ? (axis === 'x' ? `translateX(${s}px)` : `translateY(${s}px)`) : '';
+  });
+  // keep the dragged item in view
+  if (axis === 'x' && dg.box) { const b = dg.box.getBoundingClientRect(); if (x < b.left + 40) dg.box.scrollLeft -= 8; else if (x > b.right - 40) dg.box.scrollLeft += 8; }
+  if (axis === 'y') { if (y < 120) window.scrollBy(0, -8); else if (y > innerHeight - 140) window.scrollBy(0, 8); }
+}
+function endLift(cancelled) {
+  const d = dg; dg = null; if (!d) return;
+  clearTimeout(d.t); d.el.classList.remove('pressing');
+  if (!d.lifted) return;
+  d.items.forEach(it => { it.style.transform = ''; }); d.el.classList.remove('lifted'); d.box && d.box.classList.remove('reordering');
+  if (cancelled) return;
+  if (!d.moved) { openSheet('vehicleMenu', d.el.dataset.vmenu); return; }   // held without dragging
+  if (d.to === d.from) return;
+  const ids = d.items.map(x => x.dataset.vmenu);
+  const [m] = ids.splice(d.from, 1); ids.splice(d.to, 0, m);
+  vehicleOrder = ids.concat(vehicleOrder.filter(x => !ids.includes(x)));
+  persist(); ui.animate = false; render(); vibrate(10);
+  const moved = $(`[data-vmenu="${CSS.escape(m)}"]`);
+  if (moved && !RM.matches) { moved.classList.remove('mc-moved'); void moved.offsetWidth; moved.classList.add('mc-moved'); }
+}
 document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: Date.now(), el: e.target.closest('[data-vmenu]') });
+  // two-finger tap on a vehicle
+  if (e.pointerType === 'touch' && touches.size === 2) {
+    const first = [...touches.values()][0];
+    const el2 = first.el || e.target.closest('[data-vmenu]');
+    if (el2) { if (dg) { clearTimeout(dg.t); dg.el.classList.remove('pressing'); dg = null; } twoTap = { el: el2, t: Date.now() }; lockUntilRelease(); }
+    return;
+  }
   const el = e.target.closest('[data-vmenu]');
-  if (!el || e.button > 0 || stack.some(s => s.type === 'sheet')) return;
-  vh = { el, x: e.clientX, y: e.clientY };
-  vh.t = setTimeout(() => {
-    if (!vh) return; const id = vh.el.dataset.vmenu; vh.el.classList.remove('pressing'); vh = null;
-    lockUntilRelease(); vibrate(15); openSheet('vehicleMenu', id);
-  }, 500);
-  setTimeout(() => { if (vh && vh.el === el) el.classList.add('pressing'); }, 120);
+  if (!el || e.button > 0 || stack.some(s => s.type === 'sheet') || dg) return;
+  dg = { el, id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType, lifted: false, moved: false };
+  if (e.pointerType !== 'mouse') {
+    dg.t = setTimeout(startLift, 420);
+    setTimeout(() => { if (dg && dg.el === el && !dg.lifted) el.classList.add('pressing'); }, 140);
+  }
 });
 document.addEventListener('pointermove', e => {
-  if (vh && Math.hypot(e.clientX - vh.x, e.clientY - vh.y) > 10) { clearTimeout(vh.t); vh.el.classList.remove('pressing'); vh = null; }
+  if (!dg || e.pointerId !== dg.id) return;
+  const dist = Math.hypot(e.clientX - dg.x, e.clientY - dg.y);
+  if (!dg.lifted) {
+    if (dg.type === 'mouse') { if (dist > 6) { startLift(); dg.moved = true; } else return; }   // click and drag
+    else { if (dist > 10) { clearTimeout(dg.t); dg.el.classList.remove('pressing'); dg = null; } return; }   // finger scroll
+  }
+  if (dist > 6) dg.moved = true;
+  moveLift(e.clientX, e.clientY);
 });
-['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { if (vh) { clearTimeout(vh.t); vh.el.classList.remove('pressing'); vh = null; } }));
+document.addEventListener('touchmove', e => { if (dg && dg.lifted && e.cancelable) e.preventDefault(); }, { passive: false });
+document.addEventListener('pointerup', e => {
+  touches.delete(e.pointerId);
+  if (twoTap && touches.size === 0) {
+    const t = twoTap; twoTap = null;
+    if (Date.now() - t.t < 700 && !stack.some(s => s.type === 'sheet')) openSheet('vehicleMenu', t.el.dataset.vmenu);
+    return;
+  }
+  if (dg && e.pointerId === dg.id) endLift(false);
+});
+document.addEventListener('pointercancel', e => { touches.delete(e.pointerId); if (!touches.size) twoTap = null; if (dg && e.pointerId === dg.id) endLift(!dg.lifted); });
 document.addEventListener('contextmenu', e => {
   const el = e.target.closest('[data-vmenu]');
-  if (el) { e.preventDefault(); if (vh) { clearTimeout(vh.t); vh = null; } if (!stack.some(s => s.type === 'sheet')) openSheet('vehicleMenu', el.dataset.vmenu); return; }
+  if (el) { e.preventDefault(); if (dg) { clearTimeout(dg.t); dg = null; } if (!stack.some(s => s.type === 'sheet')) openSheet('vehicleMenu', el.dataset.vmenu); return; }
   if (e.target.closest('.mc-row, .chip')) e.preventDefault();   // no browser menu on app controls
 });
+// a mouse drag must not also count as a click
+document.addEventListener('click', e => { if (holdLock && e.target.closest('[data-vmenu]')) { e.preventDefault(); e.stopPropagation(); } }, true);
 
 // ---------- Swipe the Home overview sideways to switch vehicle ----------
 let vs = null;
@@ -2256,6 +2374,7 @@ document.addEventListener('touchstart', e => {
 }, { passive: true });
 document.addEventListener('touchmove', e => {
   if (ptr.y0 === null) return;
+  if (typeof dg !== 'undefined' && dg && dg.lifted) { ptr.y0 = null; return; }   // rearranging, not pulling
   const dy = e.touches[0].clientY - ptr.y0, dx = e.touches[0].clientX - ptr.x0;
   if (!ptr.on) { if (dy > 8 && dy > Math.abs(dx) && window.scrollY <= 0) ptr.on = true; else if (Math.abs(dx) > 8 || dy < -4) { ptr.y0 = null; return; } else return; }
   if (e.cancelable) e.preventDefault();
@@ -2371,7 +2490,7 @@ function importBackup(file) {
         onOk: () => {
           const keepV = cloud.user ? vehicles.filter(v => v._role) : [];
           const keepL = logs.filter(l => keepV.some(v => v.id === l.vehicleId));
-          const inV = d.vehicles.filter(x => !keepV.some(v => v.id === x.id)).map(x => { const c = { ...x }; Object.keys(c).forEach(k => k.startsWith('_') && delete c[k]); return c; });
+          const inV = d.vehicles.filter(x => !keepV.some(v => v.id === x.id)).map(x => { const c = { ...x }; Object.keys(c).forEach(k => k.startsWith('_') && delete c[k]); c._new = true; return c; });
           profiles = mergeById(cloud.user ? profiles : [], d.profiles || [newProfile()]); vehicles = keepV.concat(inV);
           logs = keepL.concat((d.logs || []).filter(l => inV.some(v => v.id === l.vehicleId)).map(l => ({ ...l, _pending: true })));
           activeProfileId = d.activeProfileId || profiles[0].id; activeVehicleId = d.activeVehicleId || null;
@@ -2429,7 +2548,7 @@ window.addEventListener('offline', updateOnline);
 //   artifacts/{project}/invites/{code}                         one-time invite links
 // ============================================================
 const SCHEMA = 6;
-const synced = { v: {}, l: {}, loaded: {} };        // last known cloud JSON per vehicle / log, for diffing
+const synced = { v: {}, l: {}, loaded: {}, byV: {} };   // byV: entry ids the cloud has under each vehicle        // last known cloud JSON per vehicle / log, for diffing
 const listeners = {};                    // key -> unsubscribe
 
 async function ensureFirebase() {
@@ -2476,7 +2595,7 @@ const tsMs = t => t == null ? null : typeof t === 'number' ? t : t.toMillis ? t.
 
 function listen(k, unsub) { if (listeners[k]) listeners[k](); listeners[k] = unsub; }
 function unlisten(k) { if (listeners[k]) { listeners[k](); delete listeners[k]; } }
-function detachAll() { Object.keys(listeners).forEach(unlisten); synced.v = {}; synced.l = {}; synced.loaded = {}; }
+function detachAll() { Object.keys(listeners).forEach(unlisten); synced.v = {}; synced.l = {}; synced.loaded = {}; synced.byV = {}; }
 function dropSharedLocal() {
   const gone = vehicles.filter(v => v._role === 'editor').map(v => v.id);
   vehicles = vehicles.filter(v => v._role !== 'editor');
@@ -2500,7 +2619,7 @@ const J = o => JSON.stringify(o);
 // ---------- Connect ----------
 function attachCloud(uidv) {
   detachAll();
-  cloud.initialDone = false;
+  cloud.initialDone = false; cloud.ownReady = false;
   listen('priv', fs().onSnapshot(privRef(uidv), snap => onPrivate(snap), err => cloudError(err)));
 }
 function cloudError(err) {
@@ -2540,6 +2659,15 @@ function migrateIfNeeded(d) {
   // The untouched sample garage is uploaded only for a brand-new account; otherwise the cloud garage wins.
   const sample = isSampleGarage() && !!(d && d.schema === SCHEMA);
   const localOwn = vehicles.filter(v => !v._role && !autoId(v.id) && !(sample && ['speed400', 'himalayan450'].some(k => v.makeModel === PRESETS[k].makeModel)));
+  if (d && d.schema === SCHEMA && localOwn.length) {
+    // The garage was already moved from another device. This device's local copies may be the same
+    // vehicles, so hold them back and match them against the cloud once it has loaded.
+    pendingLocal.vehicles = localOwn;
+    pendingLocal.logs = logs.filter(l => localOwn.some(v => v.id === l.vehicleId));
+    vehicles = vehicles.filter(v => !localOwn.includes(v));
+    logs = logs.filter(l => !pendingLocal.logs.includes(l));
+    localOwn.length = 0;
+  }
   const toMove = mergeById(localOwn, cloudV).filter(v => !autoId(v.id));
   const moveLogs = mergeById(logs.filter(l => toMove.some(v => v.id === l.vehicleId)), cloudL.filter(l => toMove.some(v => v.id === l.vehicleId)));
   const ops = [];
@@ -2569,6 +2697,74 @@ function migrateIfNeeded(d) {
   runOps(ops);
   normalize(); saveLocal();
 }
+// Local vehicles waiting to be matched against the cloud garage (see migrateIfNeeded)
+const pendingLocal = { vehicles: [], logs: [] };
+const sameVehicle = (a, b) => norm(a.makeModel) === norm(b.makeModel) && (a.category || 'bike') === (b.category || 'bike')
+  && (!a.regNumber || !b.regNumber || norm(a.regNumber) === norm(b.regNumber));
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function reconcileLocal() {
+  if (!pendingLocal.vehicles.length) return;
+  const own = vehicles.filter(v => v._role === 'owner');
+  if (own.some(v => !synced.loaded[v.id])) return;            // wait until every cloud vehicle's entries are in
+  const cloudLogIds = new Set(logs.map(l => l.id));
+  let added = 0, merged = 0;
+  pendingLocal.vehicles.forEach(pv => {
+    const plogs = pendingLocal.logs.filter(l => l.vehicleId === pv.id);
+    // Same vehicle if it shares any entry with a cloud vehicle, or has the same model (and registration)
+    const byLogs = own.find(v => plogs.some(l => logs.some(x => x.id === l.id && x.vehicleId === v.id)));
+    const match = byLogs || own.find(v => sameVehicle(v, pv));
+    if (match) {
+      plogs.filter(l => !cloudLogIds.has(l.id)).forEach(l => { logs.push({ ...l, vehicleId: match.id, _pending: true }); merged++; });
+      if ((pv.odometer || 0) > (match.odometer || 0)) match.odometer = pv.odometer;
+      if (activeVehicleId === pv.id) activeVehicleId = match.id;
+      vehicleOrder = vehicleOrder.map(x => x === pv.id ? match.id : x);
+    } else {
+      vehicles.push({ ...pv, _new: true }); plogs.forEach(l => logs.push({ ...l, _pending: true })); added++;
+    }
+  });
+  pendingLocal.vehicles = []; pendingLocal.logs = [];
+  vehicleOrder = [...new Set(vehicleOrder)];
+  persist();
+  if (added) toast(`${added} vehicle${added === 1 ? '' : 's'} from this device added to your account`);
+}
+// ---------- Duplicate vehicles (left behind by the 5.1 sync bug) ----------
+function findDuplicates() {
+  const own = garageVehicles().filter(v => isOwnerV(v) && !v._ended);
+  const ids = v => new Set(logs.filter(l => l.vehicleId === v.id).map(l => l.id));
+  const groups = []; const used = new Set();
+  own.forEach(a => {
+    if (used.has(a.id)) return;
+    const ia = ids(a);
+    const g = [a].concat(own.filter(b => b !== a && !used.has(b.id) && sameVehicle(a, b) && (() => {
+      const ib = ids(b);
+      if (!ia.size && !ib.size) return (a.odometer || 0) === (b.odometer || 0);
+      return [...ib].some(x => ia.has(x));                      // copies share entries
+    })()));
+    if (g.length > 1) { g.forEach(v => used.add(v.id)); groups.push(g); }
+  });
+  return groups;
+}
+function mergeDuplicates() {
+  const groups = findDuplicates(); let removed = 0;
+  groups.forEach(g => {
+    const count = v => logs.filter(l => l.vehicleId === v.id).length;
+    const keep = g.find(v => Object.keys(v._members || {}).length) || [...g].sort((a, b) => count(b) - count(a))[0];
+    g.filter(v => v !== keep).forEach(dup => {
+      if (Object.keys(dup._members || {}).length) return;      // never merge away a shared copy
+      const have = new Set(logs.filter(l => l.vehicleId === keep.id).map(l => l.id));
+      logs = logs.filter(l => !(l.vehicleId === dup.id && have.has(l.id)));
+      logs.forEach(l => { if (l.vehicleId === dup.id) { l.vehicleId = keep.id; l._pending = true; } });
+      keep.odometer = Math.max(keep.odometer || 0, dup.odometer || 0);
+      ['regNumber', 'insuranceDate', 'pucDate', 'power', 'torque'].forEach(k => { if (!keep[k] && dup[k]) keep[k] = dup[k]; });
+      if (activeVehicleId === dup.id) activeVehicleId = keep.id;
+      vehicleOrder = vehicleOrder.filter(x => x !== dup.id);
+      vehicles = vehicles.filter(v => v !== dup);
+      removed++;
+    });
+  });
+  normalize(); persist();
+  return removed;
+}
 function isSampleGarage() {
   return logs.length === 0 && vehicles.filter(v => !v._role).length <= 2 && vehicles.every(v => v._role || ['Triumph Speed 400', 'RE Himalayan 450'].includes(v.makeModel));
 }
@@ -2588,7 +2784,9 @@ function startCollections() {
     const ids = new Set();
     snap.docs.forEach(d => { ids.add(d.id); upsertVehicle(d.id, d.data()); });
     vehicles.filter(v => v._role === 'owner' && !ids.has(v.id)).forEach(v => removeVehicleLocal(v.id));
+    cloud.ownReady = true;
     afterCloudChange();
+    reconcileLocal();
   }, cloudError));
   listen('mem', fs().onSnapshot(fs().query(memCol(), fs().where('uid', '==', me)), snap => {
     const vids = new Set(snap.docs.map(d => d.data().vehicleId));
@@ -2646,9 +2844,11 @@ function watchLogs(vid) {
     logs = logs.filter(l => l.vehicleId !== vid).concat(incoming, pending);
     Object.keys(synced.l).forEach(lid => { if (synced.l[lid].startsWith(`{"__v":"${vid}"`) && !incoming.some(x => x.id === lid)) delete synced.l[lid]; });
     incoming.forEach(l => { synced.l[l.id] = logKey(l); });
+    synced.byV[vid] = new Set(incoming.map(l => l.id));
     const firstLoad = !synced.loaded[vid];
     synced.loaded[vid] = true;
     afterCloudChange();
+    if (firstLoad && cloud.ownReady) reconcileLocal();
     if (firstLoad && pending.length) setTimeout(pushToCloud, 0);
   }, () => { const v = vehicles.find(x => x.id === vid); if (v && v._role === 'editor') retryOrEnd(vid); }));
 }
@@ -2683,6 +2883,8 @@ function pushToCloud() {
     if (v._ended) return;
     if (!v._role && /^[A-Za-z0-9]{20}$/.test(v.id)) return;   // cloud vehicle not loaded yet
     if (!v._role) {                                   // new vehicle created on this device
+      if (!v._new) return;                            // never re-upload an old local copy
+      delete v._new;
       const nid = /^[A-Za-z0-9]{20}$/.test(v.id) ? v.id : fs().doc(vehCol()).id;
       if (nid !== v.id) { logs.forEach(l => { if (l.vehicleId === v.id) l.vehicleId = nid; }); if (activeVehicleId === v.id) activeVehicleId = nid; vehicleOrder = vehicleOrder.map(x => x === v.id ? nid : x); v.id = nid; }
       v._role = 'owner'; v._ownerUid = me; v._ownerName = name; v._members = {};
@@ -2703,7 +2905,9 @@ function pushToCloud() {
   Object.keys(synced.v).forEach(vid => {
     if (vehicles.some(v => v.id === vid)) return;
     delete synced.v[vid];
-    Object.keys(synced.l).filter(lid => synced.l[lid].startsWith(`{"__v":"${vid}"`)).forEach(lid => { ops.push(['delete', logRef(vid, lid)]); delete synced.l[lid]; });
+    const gone = new Set([...(synced.byV[vid] || []), ...Object.keys(synced.l).filter(lid => synced.l[lid].startsWith(`{"__v":"${vid}"`))]);
+    gone.forEach(lid => { ops.push(['delete', logRef(vid, lid)]); if ((synced.l[lid] || '').startsWith(`{"__v":"${vid}"`)) delete synced.l[lid]; });
+    delete synced.byV[vid];
     ops.push(['delete', vehRef(vid)]);
   });
   // logs
