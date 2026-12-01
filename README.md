@@ -1,6 +1,13 @@
 # MotorLog-Pro
 MotorLog Pro v4.9 is a lightweight, offline-first vehicle telemetry and expense tracker designed for 2-wheelers and 4-wheelers. Architected by Sameer Sanjay Patwardhan, it combines natural language and voice logging, dual-trigger maintenance tracking (distance and time), real-world fuel economy calibration against OEM benchmarks, and emergency roadside (ICE) access into a single, responsive app with cloud sync and full offline data portability.
 
+## What's new in v5.2
+
+- **Bill & invoice attachments**: add photos or PDFs (up to 6, 10 MB each) to services, bills and any entry. Photos are shrunk automatically. They sync to your devices and to people you share the vehicle with.
+- **Service extras and invoice total**: Parts, Labour, Extras / misc and Invoice total. Type the total and the difference goes to Extras; a lower total shows as a discount.
+- **Calculations in Settings**: choose what Cost per km counts (fuel, fuel + service, all costs) and whether it divides by km since your first entry or the whole odometer. Mileage can be set manually per vehicle.
+- Needs the updated `firestore.rules` (entries and files).
+
 ## What's new in v5.1.2
 
 - **No more duplicate vehicles.** A device with an old local copy no longer re-uploads it as new vehicles. If duplicates already exist, a card on Home and Garage offers **Merge duplicates**; no entries are lost.
