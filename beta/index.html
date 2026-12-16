@@ -676,15 +676,17 @@ const fileDelLocal = id => idb('readwrite', st => st.delete(id)).catch(() => {})
 // ---------- Calculations ----------
 function economySegments(vLogs) {
   const fills = vLogs.filter(l => l.type === 'fuel' && l.litres > 0 && l.odometer).sort((a, b) => a.odometer - b.odometer);
-  const out = []; let anchor = null; let litres = 0;
+  const out = []; let anchor = null; let litres = 0; let est = false;
   fills.forEach(f => {
     const full = f.isFull !== false;
     if (!anchor) { if (full) anchor = f; return; }
     litres += f.litres;
+    // Litres worked out from a price (quick log, bills) are a guess, so a tank that uses one never counts
+    if (f.litresEstimated) est = true;
     if (full) {
       const km = f.odometer - anchor.odometer;
-      if (km > 0 && litres > 0) out.push({ id: f.id, from: anchor.id, odometer: f.odometer, date: f.date, km, litres, kmpl: km / litres, skip: !!f.skipMileage });
-      anchor = f; litres = 0;
+      if (km > 0 && litres > 0) out.push({ id: f.id, from: anchor.id, odometer: f.odometer, date: f.date, km, litres, kmpl: km / litres, skip: !!f.skipMileage || est, est });
+      anchor = f; litres = 0; est = false;
     }
   });
   return out;
@@ -753,7 +755,7 @@ function parseQuickLog(text, v) {
   res.title = words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
   if (/petrol|fuel|diesel|gas|fill|tank|cng/i.test(lower)) {
     res.type = 'fuel'; res.title = /partial/.test(lower) ? 'Partial refill' : 'Fuel fill-up';
-    if (res.amount > 0) res.litres = +(res.amount / getFuelRate()).toFixed(2);
+    if (res.amount > 0) { res.litres = +(res.amount / getFuelRate()).toFixed(2); res.litresEstimated = true; }
   } else if (/oil|chain|brake|service|filter|lube|tyre|tire|battery|wash|repair/i.test(lower)) {
     res.type = 'service';
   } else if (/trip|toll|ride|parking/i.test(lower)) {
@@ -1783,7 +1785,7 @@ const SHEETS = {
         ${field('Description', inputHTML('title', { value: l.title || '', extra: 'autocapitalize="sentences"' }))}
         ${l.type === 'service' ? serviceFields(svcPre(l)) : field('Amount', moneyInput('amount', l.amount ?? ''))}
         <div class="field-row">${field('Odometer', kmInput('odo', l.odometer || ''))}${field('Date', inputHTML('date', { type: 'date', value: l.date || todayISO() }))}</div>
-        ${l.type === 'fuel' ? `${field('Litres', `<span class="mc-input-affix suffix"><span>L</span>${inputHTML('litres', { mode: 'decimal', value: l.litres || '' })}</span>`)}
+        ${l.type === 'fuel' ? `${field(l.litresEstimated ? 'Litres <small class="svc-auto">estimated</small>' : 'Litres', `<span class="mc-input-affix suffix"><span>L</span>${inputHTML('litres', { mode: 'decimal', value: l.litres || '' })}</span>`)}
           <label class="check-row"><input type="checkbox" name="full" ${l.isFull !== false ? 'checked' : ''}> Full tank</label>
           <label class="check-row"><input type="checkbox" name="skipm" ${l.skipMileage ? 'checked' : ''}> Leave this tank out of mileage</label>` : ''}
         ${l.notes ? `<p class="mc-hint" style="margin-top:8px">Notes: ${esc(l.notes)}</p>` : ''}
@@ -1819,7 +1821,7 @@ const SHEETS = {
       ${tanks.length ? `<ul class="mc-list">${tanks.map(x => `<li><button class="mc-row" data-act="sheetSwap" data-sheet="editLog" data-arg="${esc(x.id)}">
           <span class="mc-row-lead ${odd(x) ? 'warn' : x.skip ? 'neutral' : ''}">${ic(odd(x) ? 'alert' : 'drop')}</span>
           <span class="mc-row-main"><span class="mc-row-title">${x.skip || x.auto ? `<s>${fmtNum(x.kmpl)} km/L</s> left out` : `${fmtNum(x.kmpl)} km/L`}</span>
-          <span class="mc-row-sub">${fmtDate(x.date, { day: 'numeric', month: 'short' })} · ${fmtInt(x.km)} km on ${fmtNum(x.litres, 2)} L${x.auto ? ' · not possible, probably a missed fill-up' : odd(x) ? ' · looks wrong, check it' : ''}</span></span>
+          <span class="mc-row-sub">${fmtDate(x.date, { day: 'numeric', month: 'short' })} · ${fmtInt(x.km)} km on ${fmtNum(x.litres, 2)} L${x.auto ? ' · not possible, probably a missed fill-up' : x.est ? ' · litres worked out from price, not counted' : odd(x) ? ' · looks wrong, check it' : ''}</span></span>
           ${ic('chev', 'mc-chev')}</button></li>`).join('')}</ul>
         <p class="mc-hint" style="margin-top:8px">A wrong odometer reading, a fill that wasn’t really full, or the wrong price per litre gives a wrong tank. Tap a tank to fix the fill-up or leave it out.</p>`
       : `<p class="mc-hint">No full-tank pairs yet. Log two full-tank fill-ups to measure mileage, or set it yourself above.</p>`}`,
@@ -1840,7 +1842,7 @@ const SHEETS = {
       body: `<form id="fCalc" data-form="calcPrefs" novalidate>
         <div class="mc-card calc-explain">
           <div class="card-title">How mileage is worked out</div>
-          <p class="card-sub">Kilometres between two <b>full-tank</b> fill-ups ÷ litres put in (partial fills in between are added to the next full one). Only fuel entries count. Services, bills and their invoices never change mileage.</p>
+          <p class="card-sub">Kilometres between two <b>full-tank</b> fill-ups ÷ litres put in (partial fills in between are added to the next full one). Only fuel entries count. Services, bills and their invoices never change mileage. A fill whose litres were worked out from a price (quick log, a fuel bill) isn’t counted until you type the litres from the pump.</p>
           <div class="card-title" style="margin-top:12px">Cost per km</div>
           <p class="card-sub">The costs you choose below ÷ the distance you choose below. Adding a service or bill raises it, because it adds to the cost.</p>
         </div>
@@ -2159,7 +2161,7 @@ const FORMS = {
     const r = parseQuickLog(text, v);
     if (!r.amount) { toast('Add an amount, e.g. “chain lube 300”.'); return; }
     if (r.odometer < (v.odometer || 0) - 50000) r.odometer = v.odometer;
-    const log = addLog({ type: r.type, title: r.title, date: todayISO(), odometer: r.odometer, amount: r.amount, litres: r.litres || 0, isFull: true });
+    const log = addLog({ type: r.type, title: r.title, date: todayISO(), odometer: r.odometer, amount: r.amount, litres: r.litres || 0, isFull: true, litresEstimated: !!r.litresEstimated });
     persist(); render();
     const btn = $('.ql-actions .mc-btn-primary');
     if (btn) { btn.classList.add('done'); btn.innerHTML = `${ic('check')}Saved`; setTimeout(() => { if (btn.isConnected) { btn.classList.remove('done'); btn.innerHTML = `${ic('check')}Save`; } }, 1400); }
@@ -2195,7 +2197,7 @@ const FORMS = {
     const amount = num(f.amount.value); const type = f.type.value;
     if (!(amount > 0)) { setError(form, 'amount', 'Enter the amount.'); return; }
     const odo = parseInt(f.odo.value, 10) || activeVehicle().odometer;
-    const log = addLog({ type, title: f.title.value.trim() || `${TYPE_LABEL[type]} expense`, date: f.date.value || todayISO(), odometer: odo, amount, litres: type === 'fuel' ? +(amount / getFuelRate()).toFixed(2) : 0, isFull: true });
+    const log = addLog({ type, title: f.title.value.trim() || `${TYPE_LABEL[type]} expense`, date: f.date.value || todayISO(), odometer: odo, amount, litres: type === 'fuel' ? +(amount / getFuelRate()).toFixed(2) : 0, isFull: true, litresEstimated: type === 'fuel' });
     commitFiles(form, log);
     finishSave('Bill saved');
   },
@@ -2234,7 +2236,11 @@ const FORMS = {
     }
     l.title = f.title.value.trim() || l.title; l.date = f.date.value || l.date;
     l.odometer = parseInt(f.odo.value, 10) || l.odometer;
-    if (l.type === 'fuel') { l.litres = num(f.litres.value) || l.litres; l.isFull = f.full.checked; if (f.skipm.checked) l.skipMileage = true; else delete l.skipMileage; }
+    if (l.type === 'fuel') {
+      // Typing litres that differ from the estimate means they came from the pump
+      const pumpL = num(f.litres.value);
+      if (pumpL > 0 && pumpL !== +l.litres) { l.litres = pumpL; delete l.litresEstimated; }
+      l.isFull = f.full.checked; if (f.skipm.checked) l.skipMileage = true; else delete l.skipMileage; }
     const v = vehicles.find(x => x.id === l.vehicleId);
     if (v && l.odometer > (v.odometer || 0)) v.odometer = l.odometer;
     commitFiles(form, l);
