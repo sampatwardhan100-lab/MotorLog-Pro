@@ -696,7 +696,9 @@ function vehicleStats(v) {
   // A tank far beyond what the vehicle can do (a missed fill-up, a wrong odometer reading, a partial fill
   // marked full) is left out automatically, so one bad entry can't wreck the average.
   const fac = v.claimedMileage || 0;
-  const allSeg = economySegments(vl).map(x => ({ ...x, auto: !x.skip && fac > 0 && (x.kmpl > fac * 1.8 || x.kmpl < fac * 0.4) }));
+  // Mileage can restart from a date (v.mileageSince): fill-ups before it are ignored
+  const since = v.mileageSince || '';
+  const allSeg = economySegments(since ? vl.filter(l => (l.date || '') >= since) : vl).map(x => ({ ...x, auto: !x.skip && fac > 0 && (x.kmpl > fac * 1.8 || x.kmpl < fac * 0.4) }));
   const seg = allSeg.filter(x => !x.skip && !x.auto);
   const km = seg.reduce((s, x) => s + x.km, 0), lit = seg.reduce((s, x) => s + x.litres, 0);
   const measured = km > 0 && lit > 0 ? km / lit : null;
@@ -1675,7 +1677,7 @@ const SHEETS = {
           ${field('Date', inputHTML('date', { type: 'date', value: todayISO() }))}
         </div>
         <label class="check-row"><input type="checkbox" name="full" checked> Filled the tank to full</label>
-        <p class="mc-hint">Type the litres from the pump for exact mileage. Otherwise litres are worked out from amount ÷ price. Only full tanks measure mileage.</p>
+        <p class="mc-hint">Mileage counts only fill-ups with litres typed from the pump. Without them the tank is saved, but left out of mileage. Only full tanks measure mileage.</p>
       </form>`,
       actions: saveBar('fFuel', 'Save fill-up')
     };
@@ -1813,7 +1815,8 @@ const SHEETS = {
         ${canSet ? `<span class="mc-label">Mileage to use</span>
           <div class="mc-seg" role="group" style="margin-bottom:12px">${[['auto', 'Measured'], ['manual', 'Set it myself']].map(([k, t]) => `<button type="button" data-act="segPick" data-name="mmode" data-val="${k}" aria-pressed="${k === (st.manual ? 'manual' : 'auto')}">${t}</button>`).join('')}</div>
           <input type="hidden" name="mmode" value="${st.manual ? 'manual' : 'auto'}">
-          ${field('Your mileage', `<span class="mc-input-affix suffix"><span>km/L</span>${inputHTML('mman', { mode: 'decimal', value: v.mileageManual || '', placeholder: st.measured ? fmtNum(st.measured) : String(v.claimedMileage || '') })}</span>`, 'Typing a number here switches to “Set it myself”. Range uses it too.')}`
+          ${field('Your mileage', `<span class="mc-input-affix suffix"><span>km/L</span>${inputHTML('mman', { mode: 'decimal', value: v.mileageManual || '', placeholder: st.measured ? fmtNum(st.measured) : String(v.claimedMileage || '') })}</span>`, 'Typing a number here switches to “Set it myself”. Range uses it too.')}
+          ${field('Count fill-ups from', inputHTML('msince', { type: 'date', value: v.mileageSince || '' }), 'Blank uses all history. Pick a date to restart: the first full fill-up on or after it becomes the starting odometer. Bills never count.')}`
         : `<p class="mc-hint">Only ${esc(v._ownerName || 'the owner')} can set this vehicle’s mileage.</p>`}
       </form>
       <h3 class="mc-section-label">Each tank</h3>
@@ -1842,7 +1845,7 @@ const SHEETS = {
       body: `<form id="fCalc" data-form="calcPrefs" novalidate>
         <div class="mc-card calc-explain">
           <div class="card-title">How mileage is worked out</div>
-          <p class="card-sub">Kilometres between two <b>full-tank</b> fill-ups ÷ litres put in (partial fills in between are added to the next full one). Only fuel entries count. Services, bills and their invoices never change mileage. A fill whose litres were worked out from a price (quick log, a fuel bill) isn’t counted until you type the litres from the pump.</p>
+          <p class="card-sub">Kilometres between two <b>full-tank</b> fill-ups ÷ litres put in (partial fills in between are added to the next full one). Only fuel entries count. Services, bills and their invoices never change mileage. A fill-up without litres from the pump (including quick log) isn’t counted until you type them in. Fuel bills never carry litres, so they never change mileage.</p>
           <div class="card-title" style="margin-top:12px">Cost per km</div>
           <p class="card-sub">The costs you choose below ÷ the distance you choose below. Adding a service or bill raises it, because it adds to the cost.</p>
         </div>
@@ -2179,7 +2182,7 @@ const FORMS = {
     localStorage.setItem(key('fuel_rate'), String(+rate.toFixed(2)));
     const full = f.full.checked;
     const litres = litresIn > 0 ? +litresIn.toFixed(2) : +(amount / rate).toFixed(2);
-    addLog({ type: 'fuel', title: full ? 'Full tank fill-up' : 'Partial refill', date: f.date.value || todayISO(), odometer: odo, amount, litres, isFull: full });
+    addLog({ type: 'fuel', title: full ? 'Full tank fill-up' : 'Partial refill', date: f.date.value || todayISO(), odometer: odo, amount, litres, isFull: full, litresEstimated: !(litresIn > 0) });
     finishSave(`Fill-up saved · ${fmtNum(litres, 2)} L`);
   },
   service(form) {
@@ -2197,7 +2200,7 @@ const FORMS = {
     const amount = num(f.amount.value); const type = f.type.value;
     if (!(amount > 0)) { setError(form, 'amount', 'Enter the amount.'); return; }
     const odo = parseInt(f.odo.value, 10) || activeVehicle().odometer;
-    const log = addLog({ type, title: f.title.value.trim() || `${TYPE_LABEL[type]} expense`, date: f.date.value || todayISO(), odometer: odo, amount, litres: type === 'fuel' ? +(amount / getFuelRate()).toFixed(2) : 0, isFull: true, litresEstimated: type === 'fuel' });
+    const log = addLog({ type, title: f.title.value.trim() || `${TYPE_LABEL[type]} expense`, date: f.date.value || todayISO(), odometer: odo, amount, litres: 0, isFull: true });
     commitFiles(form, log);
     finishSave('Bill saved');
   },
@@ -2254,6 +2257,7 @@ const FORMS = {
     if (man > 0 && (man < 2 || man > 400)) { setError(form, 'mman', 'That doesn’t look right. Enter km/L, like 32.5.'); return; }
     v.mileageMode = f.mmode.value === 'manual' ? 'manual' : 'auto';
     v.mileageManual = man > 0 ? man : 0;
+    if (f.msince) { const d = f.msince.value; if (d) v.mileageSince = d; else delete v.mileageSince; }
     finishSave(v.mileageMode === 'manual' ? `Mileage set to ${fmtNum(man)} km/L` : 'Using measured mileage');
   },
   calcPrefs(form) {
